@@ -76,6 +76,41 @@ async function main() {
     }
     console.log("PVTK_SOURCE_CONTEXT", file, JSON.stringify(snippets));
   }
+  // Locate the real bag model methods and item catalog sources before patching.
+  const methodPatterns = [
+    /addItem_2/g,
+    /addItem\s*=\s*function/g,
+    /getEmpty\w*/g,
+    /getItemNumByID/g,
+    /bagTypeArray/g,
+    /ItemConfig|GoodsConfig|ItemData|GoodsData/g
+  ];
+  const methodHits = [];
+  for (const entry of found) {
+    const src = fs.readFileSync(entry.full, "utf8");
+    for (const re of methodPatterns) {
+      for (const m of src.matchAll(re)) {
+        methodHits.push({ file: entry.full, term: m[0], at: m.index,
+          text: src.slice(Math.max(0, m.index - 500), Math.min(src.length, m.index + 1100)) });
+        if (methodHits.length >= 45) break;
+      }
+      if (methodHits.length >= 45) break;
+    }
+    if (methodHits.length >= 45) break;
+  }
+  console.log("PVTK_BAG_METHOD_CONTEXT", JSON.stringify(methodHits));
+  const dataFiles = [];
+  function walkData(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = require("node:path").join(dir, ent.name);
+      if (ent.isDirectory()) walkData(full);
+      else if (/\.(json|csv|xml|txt)$/i.test(ent.name) && /item|goods|prop|bag|config|table/i.test(full)) {
+        dataFiles.push({ file: full, size: fs.statSync(full).size });
+      }
+    }
+  }
+  walkData(root);
+  console.log("PVTK_ITEM_DATA_FILES", JSON.stringify(dataFiles.slice(0, 100)));
   console.log("PVTK_INSPECT_JS_CANDIDATES", JSON.stringify(found.slice(0, 35)));
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
