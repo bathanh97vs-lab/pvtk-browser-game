@@ -431,6 +431,29 @@ async function main() {
   const bag=fs.readFileSync("assets/www/analysis/modules/0033.js","utf8");
   for(const term of ["nextFreePos = function","nextFreePosForType = function","findFreePos = function"]) { const at=bag.indexOf(term); if(at>=0) console.log("PVTK_BAG_SLOT",term,at,JSON.stringify(bag.slice(at-180,at+2600))); }
 
+
+  // Diagnose the exact equip warning and compare the affected master-data records.
+  const equipTerms = ["Hãy chọn trang bị trong hành trang", "选择背包中的装备", "choose equipment in bag"];
+  for (const file of allJs) {
+    const src=fs.readFileSync(file,"utf8");
+    for (const term of equipTerms) {
+      const at=src.indexOf(term);
+      if(at>=0) console.log("PVTK_EQUIP_WARNING_SOURCE",file,term,JSON.stringify(src.slice(Math.max(0,at-2600),Math.min(src.length,at+3200))));
+    }
+  }
+  const swordMatches=(masterDeep.items||[]).filter(x=>String(x.name||"").includes("剑") && /血月|血月剑|血月/.test(String(x.name||"")));
+  const nameMatches=(masterDeep.items||[]).filter(x=>String(x.name||"").includes("血月"));
+  console.log("PVTK_BLOODMOON_ITEMS",JSON.stringify(nameMatches.slice(0,30)).slice(0,12000));
+  const equipMethods=[];
+  for(const file of allJs) {
+    const src=fs.readFileSync(file,"utf8");
+    for(const term of ["equipItemForPos","equipItem = function","isValidEquipRequire","getEquipPosByType"]) {
+      let at=src.indexOf(term);
+      if(at>=0) equipMethods.push({file,term,at,text:src.slice(Math.max(0,at-500),Math.min(src.length,at+2400))});
+    }
+  }
+  console.log("PVTK_EQUIP_METHODS",JSON.stringify(equipMethods.slice(0,18)).slice(0,18000));
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
