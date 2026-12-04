@@ -454,6 +454,19 @@ async function main() {
   }
   console.log("PVTK_EQUIP_METHODS",JSON.stringify(equipMethods.slice(0,18)).slice(0,18000));
 
+
+  const bagSource=fs.readFileSync("assets/www/analysis/modules/0033.js","utf8");
+  console.log("PVTK_ADD_ITEM_CORE",JSON.stringify(bagSource.slice(9700,12100)));
+  for(const term of ["getItem = function","getItemByID = function","swapItem = function","addItem_2 = function","addItem_3 = function"]) {
+    const at=bagSource.indexOf(term);
+    if(at>=0) console.log("PVTK_BAG_EXACT",term,JSON.stringify(bagSource.slice(Math.max(0,at-250),Math.min(bagSource.length,at+2200))));
+  }
+  const itemSource=fs.readFileSync("assets/www/analysis/modules/0032.js","utf8");
+  for(const term of ["getItemClass = function","isEquipClass = function","isCanEquip = function"]) {
+    const at=itemSource.indexOf(term);
+    if(at>=0) console.log("PVTK_ITEM_EQUIP_CHECK",term,JSON.stringify(itemSource.slice(Math.max(0,at-250),Math.min(itemSource.length,at+2500))));
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
