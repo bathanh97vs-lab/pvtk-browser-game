@@ -646,9 +646,9 @@ async function main() {
   {
     const world = fs.readFileSync("assets/www/client/worldol-standalone.js", "utf8");
     const probes = [
-      ["packet dispatcher", /handleFrame\s*\\(data3\\)/g, 800, 10000, 2],
+      ["packet dispatcher", /handleFrame\s*\(data3\)/g, 800, 10000, 2],
       ["inlay protocol names", /BAG_ENCHASE|PLAYERBAG_ENCHASE|ENCHASE|attachDone|attachCount/gi, 500, 1000, 30],
-      ["packet type branches", /type\s*===?\s*\\d+|case\s+\\d+\s*:/g, 180, 380, 35]
+      ["packet type branches", /type\s*===?\s*\d+|case\s+\d+\s*:/g, 180, 380, 35]
     ];
     for (const [label,re,before,after,max] of probes) {
       const hits=[];
@@ -678,7 +678,7 @@ async function main() {
       const source = fs.readFileSync(file, "utf8");
       const probes = [
         ["gem protocol terms", /BAG_ENCHASE|PLAYERBAG_ENCHASE|ENCHASE|attachCount|attachDone|镶嵌|宝石/gi, 700, 1500, 35],
-        ["packet dispatch", /handleFrame\s*\\(|unframe\s*\\(|switch\s*\\(\s*type\s*\\)|type\s*===\s*\\d+/g, 500, 1800, 20],
+        ["packet dispatch", /handleFrame\s*\(|unframe\s*\(|switch\s*\(\s*type\s*\)|type\s*===\s*\d+/g, 500, 1800, 20],
         ["writer and reader", /class Reader|class Writer|writeByte|readByte|writeShort|readShort|writeInt|readInt/g, 300, 900, 20]
       ];
       for (const [label, re, before, after, max] of probes) {
