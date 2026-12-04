@@ -467,6 +467,28 @@ async function main() {
     if(at>=0) console.log("PVTK_ITEM_EQUIP_CHECK",term,JSON.stringify(itemSource.slice(Math.max(0,at-250),Math.min(itemSource.length,at+2500))));
   }
 
+
+  // Trace the alternate worldol inventory model and its local save/load boundary.
+  const worldolPath = "assets/www/client/worldol-standalone.js";
+  if (fs.existsSync(worldolPath)) {
+    const src = fs.readFileSync(worldolPath, "utf8");
+    const probes = [
+      ["equip", /function equip\(p, slot, dest = -1\)/g, 1200, 3000, 2],
+      ["firstFree", /function firstFree\(/g, 500, 1400, 3],
+      ["inventory persistence", /localStorage|savePlayer|saveState|loadState|serialize|deserialize|JSON\.stringify\(.*inventory/gi, 500, 1200, 18],
+      ["inventory construction", /inventory\s*[:=]\s*(?:\[|structuredClone|Array\.from)|\.inventory\s*=|inventory\.push\(/g, 600, 1500, 20],
+      ["bag capacity", /function bagCapacity\(|function itemWithAffixes\(/g, 400, 1300, 5]
+    ];
+    for (const [name,re,before,after,max] of probes) {
+      const hits=[];
+      for (const m of src.matchAll(re)) {
+        hits.push({at:m.index,text:src.slice(Math.max(0,m.index-before),Math.min(src.length,m.index+after))});
+        if(hits.length>=max)break;
+      }
+      console.log("PVTK_WORLDOL_TRACE",name,JSON.stringify(hits));
+    }
+  } else console.log("PVTK_WORLDOL_TRACE missing");
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
