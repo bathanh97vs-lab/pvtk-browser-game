@@ -231,6 +231,24 @@ async function main() {
     }
   }
 
+
+  // Focused Item constructor, factory, catalog and save-route diagnostics.
+  for (const file of ["assets/www/analysis/modules/0032.js","assets/www/analysis/modules/0033.js","assets/www/web/offline.js","assets/www/web/home-features.js"]) {
+    if (!fs.existsSync(file)) continue;
+    const src=fs.readFileSync(file,"utf8");
+    const ranges=file.endsWith("0032.js")?[[0,5200],[9000,16500],[22000,27000]]:
+      file.endsWith("0033.js")?[[0,3500],[8000,12000]]:
+      file.endsWith("offline.js")?[[0,9000],[22000,29000]]:
+      [[0,2600],[src.length-4500,src.length]];
+    for(const [a,b] of ranges)console.log("PVTK_DEEP_RANGE",file,a,src.slice(a,b));
+  }
+  const master=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
+  console.log("PVTK_ITEM_SAMPLE",JSON.stringify((master.items||[]).slice(0,12)));
+  console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((master.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(master.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
+  const serverFiles=[];
+  for(const file of fs.readdirSync(".")){if(/\.js$/.test(file)||/\.json$/.test(file))serverFiles.push(file);}
+  console.log("PVTK_SERVER_ROOT_FILES",JSON.stringify(serverFiles));
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
