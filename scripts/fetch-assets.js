@@ -1,5 +1,6 @@
 // Downloads the user's public Dropbox APK during the Render build and extracts only the browser client.
 const fs = require("node:fs");
+const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const shareUrl = "https://www.dropbox.com/scl/fi/gqbhzdjmd3skz214ptq8d/PVTK_Offline.apk?rlkey=3zcbdx2s9h3nvhrp5jzy5fbyu&dl=1";
