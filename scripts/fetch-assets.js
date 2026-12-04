@@ -615,6 +615,26 @@ async function main() {
     }
   }
 
+
+  // Emit a focused, browser-readable diagnostic report for gemstone UI and limits.
+  {
+    const report = [];
+    for (const file of allJs) {
+      const src = fs.readFileSync(file, "utf8");
+      const terms = ["attachDone","attachPower","attachValue","attachNum","attachMax","attachCount","attach","镶嵌","宝石","快速镶嵌","20"];
+      for (const term of terms) {
+        let at = -1, count = 0;
+        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < 12) {
+          report.push({file,term,at,context:src.slice(Math.max(0,at-700),Math.min(src.length,at+1300))});
+          if(report.length>=250) break;
+        }
+        if(report.length>=250) break;
+      }
+      if(report.length>=250) break;
+    }
+    fs.writeFileSync("assets/www/client/gem-diagnostic.json", JSON.stringify(report));
+    console.log("PVTK_GEM_DIAGNOSTIC_WRITTEN", report.length);
+  }
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
