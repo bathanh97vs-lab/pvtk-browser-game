@@ -157,6 +157,27 @@ async function main() {
   walkResources("assets/www/data");
   console.log("PVTK_ALL_DATA_RESOURCES",JSON.stringify(resourceFiles.slice(0,300)));
 
+
+  // Inspect item master-data and exact menu/persistence implementations.
+  for (const file of ["assets/www/data/official-v305.json","assets/www/data/drop-catalog.json","assets/www/data/offline-update.json","assets/www/data/native-decoder-index.json","assets/www/data/recorded-startup.json","assets/www/data/content-library.json"]) {
+    if (!fs.existsSync(file)) continue;
+    const src=fs.readFileSync(file,"utf8");
+    let parsed=null; try { parsed=JSON.parse(src); } catch {}
+    const summary=parsed&&typeof parsed==="object" ? {type:Array.isArray(parsed)?"array":"object",keys:Object.keys(parsed).slice(0,80),sample:Array.isArray(parsed)?parsed.slice(0,2):Object.fromEntries(Object.entries(parsed).slice(0,8))} : {prefix:src.slice(0,5000)};
+    console.log("PVTK_CATALOG_SCHEMA",file,JSON.stringify(summary).slice(0,14000));
+  }
+  const allJs=[];
+  function walkJs(dir){for(const ent of fs.readdirSync(dir,{withFileTypes:true})){const full=require("node:path").join(dir,ent.name);if(ent.isDirectory())walkJs(full);else if(/\.js$/i.test(ent.name)&&fs.statSync(full).size<20000000)allJs.push(full);}}
+  walkJs("assets/www");
+  const menuHits=[],persistHits=[];
+  for(const file of allJs){const src=fs.readFileSync(file,"utf8");
+    for(const re of [/Chức năng offline/g,/Toàn bộ tính năng game/g,/localStorage|indexedDB|saveToLocal|offlineSave|saveData|loadData/gi]){
+      for(const m of src.matchAll(re)){const target=re.source.includes("Chức")||re.source.includes("Toàn")?menuHits:persistHits;target.push({file,term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-700),Math.min(src.length,m.index+1500))});if(menuHits.length+persistHits.length>100)break;}
+    }
+  }
+  console.log("PVTK_MENU_STRING_HITS",JSON.stringify(menuHits.slice(0,35)));
+  console.log("PVTK_PERSISTENCE_HITS",JSON.stringify(persistHits.slice(0,50)));
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
