@@ -616,22 +616,26 @@ async function main() {
   }
 
 
-  // Target the inlay controller, request construction, and every attachCount assignment.
+  // Inspect only the native gem UI, item model, and inlay response handler.
   {
     const report = [];
-    const files = allJs.filter(f => /modules\/(0005|0032|0033|0462|0460|[0-9]+)\.js$/.test(f));
-    const terms = ["attachCount", "BAG_ENCHASE", "doWorldAttach", "STR_ATTACH", "快速镶嵌", "镶嵌", "宝石"];
-    for (const file of files) {
+    const wanted = [
+      "assets/www/analysis/modules/0462.js",
+      "assets/www/analysis/modules/0460.js",
+      "assets/www/analysis/modules/0005.js",
+      "assets/www/analysis/modules/0032.js",
+      "assets/www/analysis/modules/0033.js"
+    ];
+    const terms = ["attachCount", "attachDone", "BAG_ENCHASE", "doWorldAttach", "STR_ATTACH", "镶嵌", "宝石", "快速"];
+    for (const file of wanted) {
+      if (!fs.existsSync(file)) continue;
       const src = fs.readFileSync(file, "utf8");
       for (const term of terms) {
         let at = -1, count = 0;
-        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < 100) {
-          report.push({file,term,at,context:src.slice(Math.max(0,at-900),Math.min(src.length,at+1700))});
-          if (report.length >= 120) break;
+        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < 80) {
+          report.push({file,term,at,context:src.slice(Math.max(0,at-1000),Math.min(src.length,at+2200))});
         }
-        if (report.length >= 120) break;
       }
-      if (report.length >= 120) break;
     }
     fs.writeFileSync("assets/www/client/gem-diagnostic.json", JSON.stringify(report));
     console.log("PVTK_GEM_TARGET_COUNT", report.length);
