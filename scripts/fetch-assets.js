@@ -504,6 +504,20 @@ async function main() {
     }
   }
 
+
+  if (fs.existsSync(worldolPath)) {
+    const src=fs.readFileSync(worldolPath,"utf8");
+    for(const [label,re,before,after,max] of [
+      ["bootFromStore",/async function bootFromStore|function bootFromStore/g,500,5000,2],
+      ["active role selection",/lastRoleId|activeRole|currentRole|selectedRole|roleId\s*=|context\.role|context\.player/g,450,1300,24],
+      ["socket role binding",/new FakeWebSocket|FakeWebSocket|context\s*=\s*\{|role\s*:\s*p/g,300,1100,18],
+      ["public API tail",/window\.__worldolStandalone\s*=\s*\{/g,100,5000,1]
+    ]){
+      const out=[];for(const m of src.matchAll(re)){out.push({at:m.index,text:src.slice(Math.max(0,m.index-before),Math.min(src.length,m.index+after))});if(out.length>=max)break;}
+      console.log("PVTK_ACTIVE_ROLE_TRACE",label,JSON.stringify(out));
+    }
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
