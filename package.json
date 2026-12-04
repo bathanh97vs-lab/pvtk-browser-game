@@ -4,7 +4,14 @@
   "private": true,
   "description": "Browser launcher and hosting server for PVTK offline client",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^5.1.0" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "postinstall": "node scripts/fetch-assets.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
