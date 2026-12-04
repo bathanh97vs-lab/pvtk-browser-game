@@ -717,6 +717,30 @@ async function main() {
     console.log("PVTK_GEM_PROTOCOL_MAP",file,JSON.stringify(hits));
   }
 
+  // Find the exact enum declarations and message serializer implementation.
+  {
+    const files = allJs.filter(file => /\\.js$/i.test(file));
+    const terms = ["BAG_ENCHASE","PLAYERBAG_ENCHASE","CG_ACTOR_PLAYERBAG","createPlayerBagMessage"];
+    for (const term of terms) {
+      const hits=[];
+      for (const file of files) {
+        const src=fs.readFileSync(file,"utf8");
+        let at=-1,count=0;
+        while((at=src.indexOf(term,at+1))>=0 && count++<15) {
+          hits.push({file,at,text:src.slice(Math.max(0,at-900),Math.min(src.length,at+1500))});
+          if(hits.length>=30)break;
+        }
+        if(hits.length>=30)break;
+      }
+      console.log("PVTK_GEM_ENUM_SCAN",term,JSON.stringify(hits));
+    }
+    const world=fs.readFileSync("assets/www/client/worldol-standalone.js","utf8");
+    for(const term of ["class FakeWebSocket","handleFrame(data3)","function unframe","function frame"]) {
+      const at=world.indexOf(term);
+      if(at>=0) console.log("PVTK_OFFLINE_HANDLER_EXACT",term,world.slice(Math.max(0,at-1200),Math.min(world.length,at+9500)));
+    }
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
