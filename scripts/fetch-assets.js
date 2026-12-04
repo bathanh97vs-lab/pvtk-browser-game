@@ -741,6 +741,36 @@ async function main() {
     }
   }
 
+  // Search every extracted JavaScript asset (not only the analysis module list) for protocol enum definitions.
+  {
+    const roots=["assets/www/analysis","assets/www/client/js","assets/www"];
+    const files=[];
+    function walk(dir){
+      if(!fs.existsSync(dir))return;
+      for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
+        const p=path.join(dir,ent.name);
+        if(ent.isDirectory())walk(p);
+        else if(/\\.js$/i.test(ent.name))files.push(p);
+      }
+    }
+    for(const root of roots)walk(root);
+    const terms=["BAG_ENCHASE","PLAYERBAG_ENCHASE","CG_ACTOR_PLAYERBAG","createPlayerBagMessage"];
+    for(const term of terms){
+      const hits=[];
+      for(const file of [...new Set(files)]){
+        const src=fs.readFileSync(file,"utf8");
+        let at=-1,count=0;
+        while((at=src.indexOf(term,at+1))>=0 && count++<20){
+          hits.push({file,at,text:src.slice(Math.max(0,at-1200),Math.min(src.length,at+2200))});
+          if(hits.length>=40)break;
+        }
+        if(hits.length>=40)break;
+      }
+      console.log("PVTK_GEM_ENUM_ALL_ASSETS",term,JSON.stringify(hits));
+    }
+    console.log("PVTK_GEM_ENUM_FILE_COUNT",files.length);
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
