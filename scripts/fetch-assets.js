@@ -138,9 +138,20 @@ async function main() {
       openButton.addEventListener("click",()=>{closePanel();if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");});
       dialog.querySelector("#pvtk-item-cancel").addEventListener("click",()=>dialog.close());
       dialog.querySelector("#pvtk-item-confirm").addEventListener("click",()=>{
+        if(!selected){info.textContent="Hãy chọn vật phẩm.";return;}
+        try {
+          const grantApi=window.__worldolStandalone;
+          if(grantApi && typeof grantApi.grantItem==="function") {
+            const granted=grantApi.grantItem(1002,selected.id);
+            info.textContent="Đã thêm "+selected.name+" vào hành trang nhân vật ID "+granted.roleId+" (ô "+(granted.slot+1)+"). Đã lưu vào save game. Hãy tải lại trang game để giao diện túi đồ đồng bộ.";
+            return;
+          }
+        } catch(error) {
+          info.textContent=error.message || "Không thể thêm vật phẩm.";
+          return;
+        }
         const player=playerNow();
         if(!player?.id || !player.bag){info.textContent="Bạn cần đăng nhập nhân vật trước.";return;}
-        if(!selected){info.textContent="Hãy chọn vật phẩm.";return;}
         const free=player.bag.nextFreePosForType(req(33).default.TYPE_BAG_POS);
         if(free<0){info.textContent="Túi đồ đã đầy, không thể thêm item.";return;}
         const grants=readGrants(player);
@@ -173,6 +184,41 @@ async function main() {
     if (!offlineSource.includes(hook)) throw new Error("Could not locate offline item-grant install hook.");
     offlineSource = offlineSource.replace(hook, hook + "\n" + itemGrantPatch);
     fs.writeFileSync(offlinePath, offlineSource);
+  }
+
+  // Bridge the item-grant dialog to the same Worldol inventory used by equip().
+  const worldolPath = "assets/www/client/worldol-standalone.js";
+  if (fs.existsSync(worldolPath)) {
+    let worldolSource = fs.readFileSync(worldolPath, "utf8");
+    const apiHook = "    get store() {";
+    const grantApi = [
+      "    grantItem(roleId, itemId) {",
+      "      if (!store) throw Error('Kho lưu game chưa sẵn sàng, hãy chờ vào nhân vật.');",
+      "      const role = store.data.characters.find(entry => String(entry.id) === String(roleId));",
+      "      if (!role) throw Error('Không tìm thấy nhân vật ID ' + roleId + ' trong dữ liệu lưu.');",
+      "      const id = Number(itemId);",
+      "      if (!Number.isSafeInteger(id) || id <= 0) throw Error('ID vật phẩm không hợp lệ.');",
+      "      const definition = equipment.get(id);",
+      "      if (!definition) throw Error('Vật phẩm ID ' + id + ' không có định nghĩa trang bị trong dữ liệu game; chưa thêm để tránh tạo item không thể sử dụng.');",
+      "      const inventory = Array.isArray(role.inventory) ? role.inventory : [];",
+      "      const slot = firstFree(role);",
+      "      if (slot === void 0) throw Error('Hành trang đã đầy, không thể thêm vật phẩm.');",
+      "      const before = structuredClone(inventory);",
+      "      try {",
+      "        const instance = ensurePetEquipment({ itemId: id, slot, quantity: 1 }, definition);",
+      "        role.inventory = inventory.concat(instance);",
+      "        store.save();",
+      "        return { roleId: role.id, itemId: id, slot, name: definition.name || '' };",
+      "      } catch (error) { role.inventory = before; throw error; }",
+      "    },"
+    ].join("\n") + "\n";
+    if (!worldolSource.includes("grantItem(roleId, itemId)")) {
+      if (!worldolSource.includes(apiHook)) throw new Error("Could not locate Worldol public API insertion point.");
+      worldolSource = worldolSource.replace(apiHook, grantApi + apiHook);
+      fs.writeFileSync(worldolPath, worldolSource);
+    }
+  } else {
+    throw new Error("Expected worldol-standalone.js was not found for inventory bridge.");
   }
 
   // Temporary source inspection: locate the real offline menu and inventory handlers.
