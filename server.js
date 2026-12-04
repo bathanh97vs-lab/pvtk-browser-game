@@ -6,6 +6,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ASSETS = path.join(__dirname, "assets", "www");
 
+app.get("/", (_req, res) => res.redirect(302, "/client/standalone.html"));
+
 app.get("/health", (_req, res) => {
   res.json({
     status: "ok",
