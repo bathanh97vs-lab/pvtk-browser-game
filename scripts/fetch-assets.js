@@ -213,6 +213,24 @@ async function main() {
   const counts={};for(const item of master.items||[]){counts[item.type]=(counts[item.type]||0)+1;}
   console.log("PVTK_ITEM_TYPE_COUNTS",JSON.stringify(counts));
 
+
+  for (const [file, ranges] of [
+    ["assets/www/analysis/modules/0018.js", [[0,9000],[42000,52000]]],
+    ["assets/www/analysis/modules/0033.js", [[0,5000]]],
+    ["assets/www/web/offline.js", [[1800,5200],[12500,18000]]],
+    ["assets/www/web/home-features.js", [[16000,21000]]]
+  ]) {
+    if(!fs.existsSync(file))continue;const src=fs.readFileSync(file,"utf8");
+    for(const [a,b] of ranges)console.log("PVTK_SOURCE_RANGE",file,a,src.slice(a,b));
+  }
+  for(const file of fs.readdirSync("assets/www/analysis/modules").filter(x=>x.endsWith(".js"))){
+    const src=fs.readFileSync("assets/www/analysis/modules/"+file,"utf8");
+    if(/fromBytes\s*=\s*function/.test(src)&&/(stackNum|bagIcon|durMax|isStackable)/.test(src)){
+      const hits=[];for(const re of [/fromBytes\s*=\s*function/g,/isStackable\s*=\s*function/g,/clone\s*=\s*function/g])for(const m of src.matchAll(re)){hits.push({term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-500),Math.min(src.length,m.index+1400))});if(hits.length>8)break;}
+      console.log("PVTK_ITEM_CLASS_CANDIDATE",file,JSON.stringify(hits).slice(0,10000));
+    }
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
