@@ -142,7 +142,7 @@ async function main() {
         try {
           const grantApi=window.__worldolStandalone;
           if(grantApi && typeof grantApi.grantItem==="function") {
-            const granted=grantApi.grantItem(1002,selected.id);
+            const granted=grantApi.grantItem(selected.id);
             info.textContent="Đã thêm "+selected.name+" vào hành trang nhân vật ID "+granted.roleId+" (ô "+(granted.slot+1)+"). Đã lưu vào save game. Hãy tải lại trang game để giao diện túi đồ đồng bộ.";
             return;
           }
@@ -190,10 +190,17 @@ async function main() {
   const grantWorldolPath = "assets/www/client/worldol-standalone.js";
   if (fs.existsSync(grantWorldolPath)) {
     let worldolSource = fs.readFileSync(grantWorldolPath, "utf8");
+    const roleHook = "            context.role = role;";
+    if (!worldolSource.includes("window.__worldolActiveRoleId = role.id;")) {
+      if (!worldolSource.includes(roleHook)) throw new Error("Could not locate active role binding.");
+      worldolSource = worldolSource.replace(roleHook, roleHook + "\\n            window.__worldolActiveRoleId = role.id;");
+    }
     const apiHook = "    get store() {";
     const grantApi = [
-      "    grantItem(roleId, itemId) {",
+      "    grantItem(itemId) {",
       "      if (!store) throw Error('Kho lưu game chưa sẵn sàng, hãy chờ vào nhân vật.');",
+      "      const roleId = window.__worldolActiveRoleId;",
+      "      if (!Number.isSafeInteger(Number(roleId))) throw Error('Chưa xác định được nhân vật đang đăng nhập. Hãy vào hẳn trong game rồi thử lại.');",
       "      const role = store.data.characters.find(entry => String(entry.id) === String(roleId));",
       "      if (!role) throw Error('Không tìm thấy nhân vật ID ' + roleId + ' trong dữ liệu lưu.');",
       "      const id = Number(itemId);",
@@ -212,7 +219,7 @@ async function main() {
       "      } catch (error) { role.inventory = before; throw error; }",
       "    },"
     ].join("\n") + "\n";
-    if (!worldolSource.includes("grantItem(roleId, itemId)")) {
+    if (!worldolSource.includes("grantItem(itemId)")) {
       if (!worldolSource.includes(apiHook)) throw new Error("Could not locate Worldol public API insertion point.");
       worldolSource = worldolSource.replace(apiHook, grantApi + apiHook);
       fs.writeFileSync(grantWorldolPath, worldolSource);
