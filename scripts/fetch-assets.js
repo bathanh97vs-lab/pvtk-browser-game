@@ -242,6 +242,13 @@ async function main() {
       [[0,2600],[src.length-4500,src.length]];
     for(const [a,b] of ranges)console.log("PVTK_DEEP_RANGE",file,a,src.slice(a,b));
   }
+  // Emit short chunks so Render's log truncation cannot hide the native item implementation.
+  for (const [file, max] of [["assets/www/analysis/modules/0032.js", 30000], ["assets/www/analysis/modules/0033.js", 16000], ["assets/www/web/offline.js", 30000]]) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    const marks = file.endsWith("0032.js") ? [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000, 27000] : file.endsWith("0033.js") ? [0, 2500, 5000, 7500, 10000, 12500, 15000] : [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000, 27000];
+    for (const at of marks) if (at < Math.min(src.length, max)) console.log("PVTK_CHUNK", file, at, src.slice(at, Math.min(at + 850, src.length)));
+  }
   const masterDeep=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
   console.log("PVTK_ITEM_SAMPLE",JSON.stringify((masterDeep.items||[]).slice(0,12)));
   console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((masterDeep.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(masterDeep.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
