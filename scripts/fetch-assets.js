@@ -489,6 +489,21 @@ async function main() {
     }
   } else console.log("PVTK_WORLDOL_TRACE missing");
 
+
+  if (fs.existsSync(worldolPath)) {
+    const src=fs.readFileSync(worldolPath,"utf8");
+    for(const [label,re,before,after,max] of [
+      ["SaveStore usage",/new SaveStore|SaveStore\(/g,700,1600,12],
+      ["worldol globals",/window\.[A-Za-z_$][\w$]*\s*=|globalThis\.[A-Za-z_$][\w$]*\s*=/g,300,800,30],
+      ["store role access",/\.characters\.find\(|\.characters\[|\.save\(\)/g,250,700,20],
+      ["inventory slot helper",/function firstFree|function bagCapacity|function ensurePetEquipment/g,250,900,10],
+      ["command equip wiring",/equip\(p,|case ["']equip|type:\s*["']equip|\.equip\(/g,450,1100,15]
+    ]){
+      const out=[];for(const m of src.matchAll(re)){out.push({at:m.index,text:src.slice(Math.max(0,m.index-before),Math.min(src.length,m.index+after))});if(out.length>=max)break;}
+      console.log("PVTK_WORLDOL_API",label,JSON.stringify(out));
+    }
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
