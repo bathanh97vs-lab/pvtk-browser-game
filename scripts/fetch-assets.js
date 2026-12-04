@@ -619,7 +619,7 @@ async function main() {
   // Target the inlay controller, request construction, and every attachCount assignment.
   {
     const report = [];
-    const files = allJs.filter(f => /modules\\/(0005|0032|0033|0462|0460|[0-9]+)\\.js$/.test(f));
+    const files = allJs.filter(f => /modules\/(0005|0032|0033|0462|0460|[0-9]+)\.js$/.test(f));
     const terms = ["attachCount", "BAG_ENCHASE", "doWorldAttach", "STR_ATTACH", "快速镶嵌", "镶嵌", "宝石"];
     for (const file of files) {
       const src = fs.readFileSync(file, "utf8");
