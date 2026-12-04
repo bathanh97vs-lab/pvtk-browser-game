@@ -51,15 +51,18 @@ async function main() {
     walk(root);
     for (const file of files) {
       const src = fs.readFileSync(file, "utf8");
-      const terms = file.endsWith("0032.js")
-        ? ["attachDone", "attachPower", "attachValue", "attach", "gem", "Gem", "stone"]
-        : ["Khảm nam bảo thạch", "Khảm nam nhanh đến 20 viên", "Khảm nam", "镶嵌", "宝石"];
-      for (const term of terms) {
-        let at = -1, count = 0;
-        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < (file.endsWith("0032.js") ? 12 : 3)) {
-          console.log("PVTK_GEM_SOURCE", JSON.stringify({file,term,at,text:src.slice(Math.max(0,at-1000),Math.min(src.length,at+1800))}));
+      const matches = [];
+      const patterns = file.endsWith("0032.js")
+        ? [/attachDone/g, /attachPower/g, /attachValue/g, /attachNum/g, /attachMax/g, /attachCount/g]
+        : [/Khảm nam bảo thạch/g, /Khảm nam nhanh đến 20 viên/g, /Khảm nam/g, /镶嵌/g, /宝石/g, /20 viên/g];
+      for (const pattern of patterns) {
+        let match, count = 0;
+        while ((match = pattern.exec(src)) && count++ < 25) {
+          const at = match.index;
+          matches.push({term:pattern.source,at,text:src.slice(Math.max(0,at-450),Math.min(src.length,at+850))});
         }
       }
+      if (matches.length) console.log("PVTK_GEM_SCAN", JSON.stringify({file,matches}));
     }
   }
 
