@@ -46,7 +46,7 @@ async function main() {
       for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = require("node:path").join(dir, ent.name);
         if (ent.isDirectory()) walk(p);
-        else if (/\\.js$/i.test(ent.name)) files.push(p);
+        else if (/\.js$/i.test(ent.name)) files.push(p);
       }
     };
     walk(root);
@@ -720,7 +720,7 @@ async function main() {
 
   // Find the exact enum declarations and message serializer implementation.
   {
-    const files = allJs.filter(file => /\\.js$/i.test(file));
+    const files = allJs.filter(file => /\.js$/i.test(file));
     const terms = ["BAG_ENCHASE","PLAYERBAG_ENCHASE","CG_ACTOR_PLAYERBAG","createPlayerBagMessage"];
     for (const term of terms) {
       const hits=[];
@@ -751,7 +751,7 @@ async function main() {
       for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
         const p=path.join(dir,ent.name);
         if(ent.isDirectory())walk(p);
-        else if(/\\.js$/i.test(ent.name))files.push(p);
+        else if(/\.js$/i.test(ent.name))files.push(p);
       }
     }
     for(const root of roots)walk(root);
