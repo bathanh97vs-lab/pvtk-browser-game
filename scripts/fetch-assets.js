@@ -634,6 +634,7 @@ async function main() {
     }
     fs.writeFileSync("assets/www/client/gem-diagnostic.json", JSON.stringify(report));
     console.log("PVTK_GEM_DIAGNOSTIC_WRITTEN", report.length);
+    for (let i=0;i<report.length;i++) console.log("PVTK_GEM_REPORT", JSON.stringify(report[i]));
   }
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
