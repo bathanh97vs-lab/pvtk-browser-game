@@ -187,9 +187,9 @@ async function main() {
   }
 
   // Bridge the item-grant dialog to the same Worldol inventory used by equip().
-  const worldolPath = "assets/www/client/worldol-standalone.js";
-  if (fs.existsSync(worldolPath)) {
-    let worldolSource = fs.readFileSync(worldolPath, "utf8");
+  const grantWorldolPath = "assets/www/client/worldol-standalone.js";
+  if (fs.existsSync(grantWorldolPath)) {
+    let worldolSource = fs.readFileSync(grantWorldolPath, "utf8");
     const apiHook = "    get store() {";
     const grantApi = [
       "    grantItem(roleId, itemId) {",
@@ -215,7 +215,7 @@ async function main() {
     if (!worldolSource.includes("grantItem(roleId, itemId)")) {
       if (!worldolSource.includes(apiHook)) throw new Error("Could not locate Worldol public API insertion point.");
       worldolSource = worldolSource.replace(apiHook, grantApi + apiHook);
-      fs.writeFileSync(worldolPath, worldolSource);
+      fs.writeFileSync(grantWorldolPath, worldolSource);
     }
   } else {
     throw new Error("Expected worldol-standalone.js was not found for inventory bridge.");
