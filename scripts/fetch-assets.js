@@ -222,6 +222,37 @@ async function main() {
   const grantWorldolPath = "assets/www/client/worldol-standalone.js";
   if (fs.existsSync(grantWorldolPath)) {
     let worldolSource = fs.readFileSync(grantWorldolPath, "utf8");
+    // Raise the existing 30-socket offline equipment upgrade to 100.
+    // Keep legacy saved instances (socketCapacity: 30) valid; equipment without
+    // the socketCapacity marker remains governed by its original template.
+    const oldGemCapacity = `  function gemCapacity(template, instance) {
+    const count = instance?.socketCapacity;
+    if (count === void 0) return template?.attachCount || 0;
+    if (count !== 30 || template?.attachCount === void 0) throw Error("Số lỗ đá quý đơn cơ không hợp lệ.");
+    return Math.max(count, template.attachCount);
+  }`;
+    const newGemCapacity = `  function gemCapacity(template, instance) {
+    const count = instance?.socketCapacity;
+    if (count === void 0) return template?.attachCount || 0;
+    if (count !== 30 && count !== 100 || template?.attachCount === void 0) throw Error("Số lỗ đá quý đơn cơ không hợp lệ.");
+    return Math.max(100, count, template.attachCount);
+  }`;
+    if (worldolSource.includes(oldGemCapacity)) {
+      worldolSource = worldolSource.replace(oldGemCapacity, newGemCapacity);
+    } else if (!worldolSource.includes(newGemCapacity)) {
+      throw Error("Không tìm thấy đúng hàm gemCapacity; dừng build để tránh sửa nhầm.");
+    }
+    const oldGemValue = `      value += gem.powerValue1 * row.quantity;
+    }
+    if (count > gemCapacity(template, instance) || value > 32767) throw Error("Số đá quý vượt giới hạn trang bị.");`;
+    const newGemValue = `      value = Math.min(32767, value + gem.powerValue1 * row.quantity);
+    }
+    if (count > gemCapacity(template, instance)) throw Error("Số đá quý vượt giới hạn trang bị.");`;
+    if (worldolSource.includes(oldGemValue)) {
+      worldolSource = worldolSource.replace(oldGemValue, newGemValue);
+    } else if (!worldolSource.includes(newGemValue)) {
+      throw Error("Không tìm thấy đúng phép cộng thuộc tính đá quý; dừng build để tránh sửa nhầm.");
+    }
     const roleHook = "            context.role = role;";
     if (!worldolSource.includes("window.__worldolActiveRoleId = role.id;")) {
       if (!worldolSource.includes(roleHook)) throw new Error("Could not locate active role binding.");
