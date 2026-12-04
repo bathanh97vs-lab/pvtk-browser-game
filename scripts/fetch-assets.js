@@ -249,6 +249,15 @@ async function main() {
     const marks = file.endsWith("0032.js") ? [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000, 27000] : file.endsWith("0033.js") ? [0, 2500, 5000, 7500, 10000, 12500, 15000] : [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000, 27000];
     for (const at of marks) if (at < Math.min(src.length, max)) console.log("PVTK_CHUNK", file, at, src.slice(at, Math.min(at + 850, src.length)));
   }
+  // Focused method excerpts: real item creation, bag insertion, and save transport.
+  for (const [file, patterns] of [
+    ["assets/www/analysis/modules/0032.js", [/function Item/g,/fromBytes\s*=\s*function/g,/fromBytesAtts1/g,/fromBytesAtts2/g,/clone\s*=\s*function/g,/isStackable\s*=\s*function/g]],
+    ["assets/www/analysis/modules/0033.js", [/addItem_1\s*=\s*function/g,/addItem_2\s*=\s*function/g,/addItem_3\s*=\s*function/g,/nextFreePos\s*=\s*function/g,/findFreePos\s*=\s*function/g]],
+    ["assets/www/web/offline.js", [/function save/g,/saveGame/g,/localStorage/g,/api\/save/g,/bag\.store/g,/setItem\(/g,/offlineSave/g]]
+  ]) {
+    if (!fs.existsSync(file)) continue; const src=fs.readFileSync(file,"utf8");
+    for(const re of patterns){const ms=[...src.matchAll(re)].slice(0,4);for(const m of ms)console.log("PVTK_METHOD",file,re.source,m.index,src.slice(Math.max(0,m.index-220),Math.min(src.length,m.index+620)));}
+  }
   const masterDeep=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
   console.log("PVTK_ITEM_SAMPLE",JSON.stringify((masterDeep.items||[]).slice(0,12)));
   console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((masterDeep.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(masterDeep.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
