@@ -55,6 +55,27 @@ async function main() {
   }
   walk(root);
   found.sort((a,b) => b.hits.length-a.hits.length);
+  const inspectFiles = [
+    "assets/www/web/offline.js",
+    "assets/www/analysis/modules/0010.js",
+    "assets/www/analysis/modules/0018.js",
+    "assets/www/analysis/modules/0019.js",
+    "assets/www/analysis/modules/0067.js",
+    "assets/www/analysis/modules/1168.js"
+  ];
+  for (const file of inspectFiles) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    const re = /背包|物品|道具|仓库|添加|addItem|addGoods|addProp|goods|bag|inventory|offline/gi;
+    const snippets = [];
+    for (const m of src.matchAll(re)) {
+      const start = Math.max(0, m.index - 260);
+      const end = Math.min(src.length, m.index + 520);
+      snippets.push({ term: m[0], at: m.index, text: src.slice(start, end) });
+      if (snippets.length >= 24) break;
+    }
+    console.log("PVTK_SOURCE_CONTEXT", file, JSON.stringify(snippets));
+  }
   console.log("PVTK_INSPECT_JS_CANDIDATES", JSON.stringify(found.slice(0, 35)));
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
