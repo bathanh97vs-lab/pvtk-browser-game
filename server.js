@@ -17,7 +17,7 @@ if (fs.existsSync(ASSETS)) {
   app.use(express.static(ASSETS));
 }
 
-app.get("*", (_req, res) => {
+app.use((_req, res) => {
   const client = path.join(ASSETS, "client", "standalone.html");
   if (fs.existsSync(client)) return res.sendFile(client);
   res.status(503).type("html").send(`<!doctype html>
