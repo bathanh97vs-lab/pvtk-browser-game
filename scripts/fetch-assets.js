@@ -242,9 +242,9 @@ async function main() {
       [[0,2600],[src.length-4500,src.length]];
     for(const [a,b] of ranges)console.log("PVTK_DEEP_RANGE",file,a,src.slice(a,b));
   }
-  const master=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
-  console.log("PVTK_ITEM_SAMPLE",JSON.stringify((master.items||[]).slice(0,12)));
-  console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((master.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(master.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
+  const masterDeep=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
+  console.log("PVTK_ITEM_SAMPLE",JSON.stringify((masterDeep.items||[]).slice(0,12)));
+  console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((masterDeep.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(masterDeep.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
   const serverFiles=[];
   for(const file of fs.readdirSync(".")){if(/\.js$/.test(file)||/\.json$/.test(file))serverFiles.push(file);}
   console.log("PVTK_SERVER_ROOT_FILES",JSON.stringify(serverFiles));
