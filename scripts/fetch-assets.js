@@ -704,6 +704,19 @@ async function main() {
     console.log("PVTK_GEM_QUICK_TRACE", file, JSON.stringify(hits));
   }
 
+  // Resolve native inlay command IDs and the client request/response wire layout.
+  for (const file of ["assets/www/analysis/modules/0005.js","assets/www/analysis/modules/0462.js","assets/www/client/js/ce/ce0fb4950ced12180e3c7ec03a6c4f99.js"]) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    const hits = [];
+    const re = /BAG_ENCHASE|PLAYERBAG_ENCHASE|CG_PLAYER_BAG|CG_ATTACH|doWorldAttachItemAction|createPlayerBagMessage/gi;
+    for (const m of src.matchAll(re)) {
+      hits.push({term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-1800),Math.min(src.length,m.index+2800))});
+      if (hits.length >= 55) break;
+    }
+    console.log("PVTK_GEM_PROTOCOL_MAP",file,JSON.stringify(hits));
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
