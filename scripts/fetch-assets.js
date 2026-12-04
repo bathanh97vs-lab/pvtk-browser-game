@@ -36,6 +36,130 @@ async function main() {
   if (!fs.existsSync("assets/www/client/standalone.html")) {
     throw new Error("Expected browser client assets/www/client/standalone.html were not found.");
   }
+
+  // Install the item-grant UI and local persistence bridge into the original client.
+  const offlinePath = "assets/www/web/offline.js";
+  let offlineSource = fs.readFileSync(offlinePath, "utf8");
+  const itemGrantPatch = `
+    // Add real catalog items to the first free bag slot and retain grants per local character.
+    const installItemGrant = () => {
+      if (document.getElementById("pvtk-item-grant-open")) return;
+      const body = document.getElementById("panel-body");
+      if (!body) return;
+      const openButton = document.createElement("button");
+      openButton.id = "pvtk-item-grant-open";
+      openButton.type = "button";
+      openButton.textContent = "Thêm item";
+      const anchor = document.getElementById("home-features-open");
+      body.insertBefore(openButton, anchor || null);
+      const dialog = document.createElement("dialog");
+      dialog.id = "pvtk-item-grant-dialog";
+      dialog.style.cssText = "width:min(92vw,520px);max-height:82vh;overflow:auto;background:#171b25;color:#f5e8cf;border:1px solid #b38b52;border-radius:12px;padding:18px;z-index:2147483647";
+      dialog.innerHTML = '<h3 style="margin:0 0 12px">Thêm item vào túi đồ</h3><input id="pvtk-item-search" type="search" placeholder="Tìm theo tên hoặc ID" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px"><select id="pvtk-item-select" size="9" style="width:100%;background:#242a36;color:#fff;padding:8px"></select><p id="pvtk-item-info" style="font-size:13px;line-height:1.5"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button id="pvtk-item-cancel" type="button">Đóng</button><button id="pvtk-item-confirm" type="button">Thêm vào túi</button></div>';
+      document.body.append(dialog);
+      const search = dialog.querySelector("#pvtk-item-search");
+      const select = dialog.querySelector("#pvtk-item-select");
+      const info = dialog.querySelector("#pvtk-item-info");
+      let catalog = [];
+      let selected = null;
+      const playerNow = () => req(5).default.myPlayer;
+      const storageKey = player => "pvtk-item-grants:v1:" + (new URLSearchParams(location.search).get("save") || "offline") + ":" + String(player.id);
+      const readGrants = player => { try { const value=JSON.parse(localStorage.getItem(storageKey(player))||"[]"); return Array.isArray(value)?value:[]; } catch { return []; } };
+      const writeGrants = (player, grants) => { try { localStorage.setItem(storageKey(player),JSON.stringify(grants)); } catch(error) { console.error("Không lưu được danh sách item đã thêm",error); } };
+      const makeItem = record => {
+        const ItemClass = req(32).default;
+        const template = Object.assign(new ItemClass(), record);
+        return template.clone();
+      };
+      const addOne = (player, record) => {
+        const bag=player?.bag;
+        if(!bag || !record) return -1;
+        const item=makeItem(record);
+        const stack=Number(record.stackNum)||1;
+        item.stackNum=1; item.quantity=1;
+        const result=bag.addItem_2(item,1);
+        item.stackNum=stack;
+        if(result>=0) { item.quantity=1; player.updateAndRefreshIcon?.(); }
+        return result;
+      };
+      const restoreGrants = player => {
+        if(!player?.id || !player.bag || !catalog.length) return;
+        const grants=readGrants(player);
+        for(const grant of grants) {
+          const record=catalog.find(x=>Number(x.id)===Number(grant.id));
+          if(!record) continue;
+          const target=Math.max(1,Math.min(999,Number(grant.quantity)||1));
+          const present=player.bag.getItemNumByID(Number(grant.id))||0;
+          for(let n=present;n<target;n++) {
+            const result=addOne(player,record);
+            if(result<0) break;
+          }
+        }
+      };
+      const renderOptions = () => {
+        const query=search.value.trim().toLocaleLowerCase();
+        const matches=catalog.filter(x=>!query || String(x.name||"").toLocaleLowerCase().includes(query) || String(x.id).includes(query)).slice(0,300);
+        select.replaceChildren();
+        for(const record of matches) {
+          const option=document.createElement("option");
+          option.value=String(record.id);
+          option.textContent=(record.name||"Item không tên")+" · ID "+record.id+" · loại "+record.type;
+          select.append(option);
+        }
+        selected=matches[0]||null;
+        if(selected) select.value=String(selected.id);
+        info.textContent=selected ? "ID "+selected.id+" · Loại "+selected.type+" · Phẩm chất "+(selected.grade??"—")+" · Xếp chồng "+(selected.stackNum??1) : "Không tìm thấy vật phẩm.";
+      };
+      const choose = () => {
+        selected=catalog.find(x=>String(x.id)===select.value)||null;
+        info.textContent=selected ? "ID "+selected.id+" · Loại "+selected.type+" · Phẩm chất "+(selected.grade??"—")+" · Xếp chồng "+(selected.stackNum??1) : "Chọn một vật phẩm.";
+      };
+      fetch("../data/official-v305.json").then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}).then(data=>{
+        catalog=Array.isArray(data.items)?data.items.filter(x=>Number.isFinite(Number(x.id))&&x.name):[];
+        renderOptions();
+        restoreGrants(playerNow());
+      }).catch(error=>{info.textContent="Không tải được danh mục vật phẩm: "+error.message;});
+      search.addEventListener("input",renderOptions);
+      select.addEventListener("change",choose);
+      openButton.addEventListener("click",()=>{closePanel();if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");});
+      dialog.querySelector("#pvtk-item-cancel").addEventListener("click",()=>dialog.close());
+      dialog.querySelector("#pvtk-item-confirm").addEventListener("click",()=>{
+        const player=playerNow();
+        if(!player?.id || !player.bag){info.textContent="Bạn cần đăng nhập nhân vật trước.";return;}
+        if(!selected){info.textContent="Hãy chọn vật phẩm.";return;}
+        const free=player.bag.nextFreePosForType(req(33).default.TYPE_BAG_POS);
+        if(free<0){info.textContent="Túi đồ đã đầy, không thể thêm item.";return;}
+        const result=addOne(player,selected);
+        if(result===-4 || result<0){info.textContent="Túi đồ đã đầy hoặc vị trí không hợp lệ. Không có vật phẩm nào bị ghi đè.";return;}
+        const grants=readGrants(player);
+        const old=grants.find(x=>Number(x.id)===Number(selected.id));
+        if(old)old.quantity=(Number(old.quantity)||1)+1;else grants.push({id:Number(selected.id),quantity:1});
+        writeGrants(player,grants);
+        info.textContent="Đã thêm "+selected.name+" vào ô trống số "+(result+1)+". Dữ liệu đã lưu trên trình duyệt.";
+        player.updateAndRefreshIcon?.();
+      });
+      window.__pvtkRestoreItemGrants=restoreGrants;
+      window.__pvtkItemCatalogReady=()=>catalog.length>0;
+    };
+    installItemGrant();
+    const originalProcessWorldWithGrants = Handler.processDataBlockFlagMsg;
+    Handler.processDataBlockFlagMsg = function(...args) {
+      const result = originalProcessWorldWithGrants.apply(this,args);
+      const player = World.myPlayer;
+      if(player?.bag) {
+        player.updateAndRefreshIcon();
+        window.__pvtkRestoreItemGrants?.(player);
+      }
+      return result;
+    };
+  `;
+  if (!offlineSource.includes("installItemGrant")) {
+    const hook = "    window.installNativePetShop(req);";
+    if (!offlineSource.includes(hook)) throw new Error("Could not locate offline item-grant install hook.");
+    offlineSource = offlineSource.replace(hook, hook + "\\n" + itemGrantPatch);
+    fs.writeFileSync(offlinePath, offlineSource);
+  }
+
   // Temporary source inspection: locate the real offline menu and inventory handlers.
   const root = "assets/www";
   const terms = /inventory|backpack|bag|item|goods|prop|offline|addItem|addGoods|背包|物品|道具|仓库|添加|离线/gi;
