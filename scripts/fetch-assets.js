@@ -193,7 +193,7 @@ async function main() {
     const roleHook = "            context.role = role;";
     if (!worldolSource.includes("window.__worldolActiveRoleId = role.id;")) {
       if (!worldolSource.includes(roleHook)) throw new Error("Could not locate active role binding.");
-      worldolSource = worldolSource.replace(roleHook, roleHook + "\\n            window.__worldolActiveRoleId = role.id;");
+      worldolSource = worldolSource.replace(roleHook, roleHook + "\n            window.__worldolActiveRoleId = role.id;");
     }
     const apiHook = "    get store() {";
     const grantApi = [
