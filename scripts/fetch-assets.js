@@ -44,7 +44,7 @@ async function main() {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = require("node:path").join(dir, ent.name);
       if (ent.isDirectory()) walk(full);
-      else if (/\\.js$/i.test(ent.name)) {
+      else if (/\.js$/i.test(ent.name)) {
         const st = fs.statSync(full);
         if (st.size > 20_000_000) continue;
         const src = fs.readFileSync(full, "utf8");
