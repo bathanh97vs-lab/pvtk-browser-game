@@ -616,25 +616,26 @@ async function main() {
   }
 
 
-  // Trace socket capacity fields first; emit one compact log entry per hit to avoid truncation.
+  // Target the inlay controller, request construction, and every attachCount assignment.
   {
     const report = [];
-    const terms = ["attachCount", "attachMax", "attachNum", "快速镶嵌", "镶嵌", "宝石", "attachDone", "attachPower", "attachValue"];
-    for (const file of allJs) {
+    const files = allJs.filter(f => /modules\\/(0005|0032|0033|0462|0460|[0-9]+)\\.js$/.test(f));
+    const terms = ["attachCount", "BAG_ENCHASE", "doWorldAttach", "STR_ATTACH", "快速镶嵌", "镶嵌", "宝石"];
+    for (const file of files) {
       const src = fs.readFileSync(file, "utf8");
       for (const term of terms) {
         let at = -1, count = 0;
-        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < 30) {
-          report.push({file,term,at,context:src.slice(Math.max(0,at-420),Math.min(src.length,at+720))});
-          if (report.length >= 90) break;
+        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < 100) {
+          report.push({file,term,at,context:src.slice(Math.max(0,at-900),Math.min(src.length,at+1700))});
+          if (report.length >= 120) break;
         }
-        if (report.length >= 90) break;
+        if (report.length >= 120) break;
       }
-      if (report.length >= 90) break;
+      if (report.length >= 120) break;
     }
     fs.writeFileSync("assets/www/client/gem-diagnostic.json", JSON.stringify(report));
-    console.log("PVTK_GEM_FOCUSED_COUNT", report.length);
-    for (const hit of report) console.log("PVTK_GEM_HIT", JSON.stringify(hit));
+    console.log("PVTK_GEM_TARGET_COUNT", report.length);
+    for (const hit of report) console.log("PVTK_GEM_TARGET", JSON.stringify(hit));
   }
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
