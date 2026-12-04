@@ -60,6 +60,8 @@ async function main() {
     "assets/www/analysis/modules/0010.js",
     "assets/www/analysis/modules/0018.js",
     "assets/www/analysis/modules/0019.js",
+    "assets/www/analysis/modules/0033.js",
+    "assets/www/analysis/modules/0005.js",
     "assets/www/analysis/modules/0067.js",
     "assets/www/analysis/modules/1168.js"
   ];
@@ -98,6 +100,20 @@ async function main() {
     }
     if (methodHits.length >= 45) break;
   }
+  const bagFiles = ["assets/www/analysis/modules/0033.js","assets/www/analysis/modules/0005.js"];
+  for (const file of bagFiles) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    const patterns = /addItem_2|setItem\s*=|getItem\s*=|BAG_START|BagSize|class Bag|function Bag|BAG_FULL|bagFull/gi;
+    const hits = [];
+    for (const m of src.matchAll(patterns)) {
+      hits.push({ term: m[0], at: m.index, text: src.slice(Math.max(0,m.index-650),Math.min(src.length,m.index+1800)) });
+      if (hits.length >= 18) break;
+    }
+    console.log("PVTK_BAG_CLASS_CONTEXT", file, JSON.stringify(hits));
+  }
+  const grantPath = "assets/www/data/manual-item-grants.json";
+  if (fs.existsSync(grantPath)) console.log("PVTK_MANUAL_GRANTS", fs.readFileSync(grantPath,"utf8").slice(0,12000));
   console.log("PVTK_BAG_METHOD_CONTEXT", JSON.stringify(methodHits));
   const dataFiles = [];
   function walkData(dir) {
