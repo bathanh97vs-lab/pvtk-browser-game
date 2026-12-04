@@ -196,6 +196,23 @@ async function main() {
     console.log("PVTK_FEATURE_HOOKS",file,JSON.stringify(hits));
   }
 
+
+  // Precise integration points: menu source buttons, loader order, Item constructor aliases.
+  for (const file of ["assets/www/web/native-features.js","assets/www/web/home-features.js","assets/www/client/standalone.html","assets/www/analysis/modules/0018.js","assets/www/analysis/modules/0010.js","assets/www/analysis/modules/0033.js"]) {
+    if (!fs.existsSync(file)) continue;
+    const src=fs.readFileSync(file,"utf8");
+    const patterns=file.endsWith("native-features.js") ? [/for\(const source of document\.querySelectorAll\('#panel-body button'\)\)/g,/function openMenu\(\)/g,/function attach\(/g,/window\.offlineNativeFeatures/g] :
+      file.endsWith("home-features.js") ? [/Toàn bộ tính năng game/g,/panel-body/g,/window\.offlineHomeFeatures/g] :
+      file.endsWith("standalone.html") ? [/<script[^>]+src=/gi,/offlineInstall/g,/home-features/g,/native-features/g] :
+      [/fromBytes\s*=\s*function/g,/fromBytes/g,/function Item/g,/ItemData/g,/require\(/g,/addItem_2/g];
+    const hits=[];
+    for(const re of patterns)for(const m of src.matchAll(re)){hits.push({term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-1800),Math.min(src.length,m.index+3000))});if(hits.length>=12)break;}
+    console.log("PVTK_INTEGRATION_POINT",file,JSON.stringify(hits).slice(0,26000));
+  }
+  const master=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
+  const counts={};for(const item of master.items||[]){counts[item.type]=(counts[item.type]||0)+1;}
+  console.log("PVTK_ITEM_TYPE_COUNTS",JSON.stringify(counts));
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
