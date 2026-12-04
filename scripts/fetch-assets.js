@@ -69,7 +69,14 @@ async function main() {
       const makeItem = record => {
         const ItemClass = req(32).default;
         const template = Object.assign(new ItemClass(), record);
-        return template.clone();
+        // clone(true) copies runtime fields too; initialize them before cloning so
+        // durability is not overwritten with undefined and equipment remains usable.
+        template.quantity = 1;
+        template.totalQuantity = 1;
+        template.durability = Number(record.durMax) || 1;
+        template.slotPos = -1;
+        template.status = 0;
+        return template.clone(true);
       };
       const addOne = (player, record) => {
         const bag=player?.bag;
@@ -90,6 +97,13 @@ async function main() {
           if(!record) continue;
           const target=Math.max(0,Math.min(999,(Number(grant.baseline)||0)+(Number(grant.quantity)||1)));
           const present=player.bag.getItemNumByID(Number(grant.id))||0;
+          // Repair items granted by the previous build, whose durability was
+          // cleared by clone() without runtime fields.
+          for(const existing of Object.values(player.bag.store||{})) {
+            if(existing && Number(existing.id)===Number(grant.id) && !(Number(existing.durability)>0)) {
+              existing.durability=Number(existing.durMax)||1;
+            }
+          }
           for(let n=present;n<target;n++) {
             const result=addOne(player,record);
             if(result<0) break;
