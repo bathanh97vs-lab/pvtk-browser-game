@@ -51,9 +51,14 @@ async function main() {
     walk(root);
     for (const file of files) {
       const src = fs.readFileSync(file, "utf8");
-      for (const term of ["Khảm nam bảo thạch", "Khảm nam nhanh đến 20 viên", "Khảm nam", "镶嵌", "宝石"]) {
-        let at = src.indexOf(term);
-        if (at >= 0) console.log("PVTK_GEM_SOURCE", JSON.stringify({file,term,at,text:src.slice(Math.max(0,at-1800),Math.min(src.length,at+3000))}));
+      const terms = file.endsWith("0032.js")
+        ? ["attachDone", "attachPower", "attachValue", "attach", "gem", "Gem", "stone"]
+        : ["Khảm nam bảo thạch", "Khảm nam nhanh đến 20 viên", "Khảm nam", "镶嵌", "宝石"];
+      for (const term of terms) {
+        let at = -1, count = 0;
+        while ((at = src.indexOf(term, at + 1)) >= 0 && count++ < (file.endsWith("0032.js") ? 12 : 3)) {
+          console.log("PVTK_GEM_SOURCE", JSON.stringify({file,term,at,text:src.slice(Math.max(0,at-1000),Math.min(src.length,at+1800))}));
+        }
       }
     }
   }
