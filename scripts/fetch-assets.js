@@ -262,6 +262,9 @@ async function main() {
     if(!fs.existsSync(file))continue;const src=fs.readFileSync(file,"utf8");
     for(const at of points)console.log("PVTK_EXCERPT "+file+" "+at+" "+JSON.stringify(src.slice(Math.max(0,at-120),Math.min(src.length,at+850))));
   }
+  for (const [file, points] of [["assets/www/analysis/modules/0032.js",[0,2500,3500,39000,41000,43000,45000,52000,55000]],["assets/www/analysis/modules/0033.js",[9500,10800,11500,12600]],["assets/www/web/offline.js",[25500,26500,29000,31000,33000,35000]]]) {
+    if(!fs.existsSync(file))continue;const src=fs.readFileSync(file,"utf8");for(const at of points)console.log("PVTK_FOLLOW "+file+" "+at+" "+JSON.stringify(src.slice(Math.max(0,at-100),Math.min(src.length,at+950))));
+  }
   const masterDeep=JSON.parse(fs.readFileSync("assets/www/data/official-v305.json","utf8"));
   console.log("PVTK_ITEM_SAMPLE",JSON.stringify((masterDeep.items||[]).slice(0,12)));
   console.log("PVTK_ITEM_TYPES_SAMPLE",JSON.stringify(Object.fromEntries([...new Set((masterDeep.items||[]).map(x=>x.type))].slice(0,12).map(type=>[type,(masterDeep.items||[]).filter(x=>x.type===type).slice(0,2)]))).slice(0,10000));
