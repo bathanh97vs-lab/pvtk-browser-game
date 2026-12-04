@@ -62,7 +62,7 @@ async function main() {
       const info = dialog.querySelector("#pvtk-item-info");
       let catalog = [];
       let selected = null;
-      const playerNow = () => req(5).default.myPlayer;
+      const playerNow = () => World.myPlayer;
       const storageKey = player => "pvtk-item-grants:v1:" + (new URLSearchParams(location.search).get("save") || "offline") + ":" + String(player.id);
       const readGrants = player => { try { const value=JSON.parse(localStorage.getItem(storageKey(player))||"[]"); return Array.isArray(value)?value:[]; } catch { return []; } };
       const writeGrants = (player, grants) => { try { localStorage.setItem(storageKey(player),JSON.stringify(grants)); } catch(error) { console.error("Không lưu được danh sách item đã thêm",error); } };
@@ -157,7 +157,7 @@ async function main() {
   if (!offlineSource.includes("installItemGrant")) {
     const hook = "    window.installNativePetShop(req);";
     if (!offlineSource.includes(hook)) throw new Error("Could not locate offline item-grant install hook.");
-    offlineSource = offlineSource.replace(hook, hook + "\\n" + itemGrantPatch);
+    offlineSource = offlineSource.replace(hook, hook + "\n" + itemGrantPatch);
     fs.writeFileSync(offlinePath, offlineSource);
   }
 
