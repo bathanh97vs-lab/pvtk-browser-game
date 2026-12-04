@@ -88,7 +88,7 @@ async function main() {
         for(const grant of grants) {
           const record=catalog.find(x=>Number(x.id)===Number(grant.id));
           if(!record) continue;
-          const target=Math.max(1,Math.min(999,Number(grant.quantity)||1));
+          const target=Math.max(0,Math.min(999,(Number(grant.baseline)||0)+(Number(grant.quantity)||1)));
           const present=player.bag.getItemNumByID(Number(grant.id))||0;
           for(let n=present;n<target;n++) {
             const result=addOne(player,record);
@@ -129,11 +129,12 @@ async function main() {
         if(!selected){info.textContent="Hãy chọn vật phẩm.";return;}
         const free=player.bag.nextFreePosForType(req(33).default.TYPE_BAG_POS);
         if(free<0){info.textContent="Túi đồ đã đầy, không thể thêm item.";return;}
+        const grants=readGrants(player);
+        let old=grants.find(x=>Number(x.id)===Number(selected.id));
+        const baseline=old ? Number(old.baseline)||0 : (player.bag.getItemNumByID(Number(selected.id))||0);
         const result=addOne(player,selected);
         if(result===-4 || result<0){info.textContent="Túi đồ đã đầy hoặc vị trí không hợp lệ. Không có vật phẩm nào bị ghi đè.";return;}
-        const grants=readGrants(player);
-        const old=grants.find(x=>Number(x.id)===Number(selected.id));
-        if(old)old.quantity=(Number(old.quantity)||1)+1;else grants.push({id:Number(selected.id),quantity:1});
+        if(old)old.quantity=(Number(old.quantity)||1)+1;else grants.push({id:Number(selected.id),quantity:1,baseline});
         writeGrants(player,grants);
         info.textContent="Đã thêm "+selected.name+" vào ô trống số "+(result+1)+". Dữ liệu đã lưu trên trình duyệt.";
         player.updateAndRefreshIcon?.();
