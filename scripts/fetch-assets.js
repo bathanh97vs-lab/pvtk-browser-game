@@ -670,6 +670,40 @@ async function main() {
       console.log("PVTK_GEM_QUICK_UI",file,JSON.stringify(hits));
     }
   }
+
+  // Focused trace of the offline packet simulator for gemstone inlay.
+  {
+    const file = "assets/www/client/worldol-standalone.js";
+    if (fs.existsSync(file)) {
+      const source = fs.readFileSync(file, "utf8");
+      const probes = [
+        ["gem protocol terms", /BAG_ENCHASE|PLAYERBAG_ENCHASE|ENCHASE|attachCount|attachDone|镶嵌|宝石/gi, 700, 1500, 35],
+        ["packet dispatch", /handleFrame\\s*\\(|unframe\\s*\\(|switch\\s*\\(\\s*type\\s*\\)|type\\s*===\\s*\\d+/g, 500, 1800, 20],
+        ["writer and reader", /class Reader|class Writer|writeByte|readByte|writeShort|readShort|writeInt|readInt/g, 300, 900, 20]
+      ];
+      for (const [label, re, before, after, max] of probes) {
+        const hits = [];
+        for (const m of source.matchAll(re)) {
+          hits.push({at:m.index, term:m[0], context:source.slice(Math.max(0,m.index-before),Math.min(source.length,m.index+after))});
+          if (hits.length >= max) break;
+        }
+        console.log("PVTK_GEM_SERVER_TRACE", label, JSON.stringify(hits));
+      }
+    }
+  }
+  // Locate quick-inlay limits in the original UI controller and compiled client bundle.
+  for (const file of ["assets/www/analysis/modules/0462.js","assets/www/client/js/ce/ce0fb4950ced12180e3c7ec03a6c4f99.js"]) {
+    if (!fs.existsSync(file)) continue;
+    const source = fs.readFileSync(file, "utf8");
+    const hits = [];
+    const re = /quick.{0,80}attach|attach.{0,100}quick|20.{0,30}(?:gem|stone|宝石|颗)|(?:gem|stone|宝石|颗).{0,30}20|STR_ATTACH/gi;
+    for (const m of source.matchAll(re)) {
+      hits.push({at:m.index, term:m[0], context:source.slice(Math.max(0,m.index-500),Math.min(source.length,m.index+1200))});
+      if(hits.length>=35) break;
+    }
+    console.log("PVTK_GEM_QUICK_TRACE", file, JSON.stringify(hits));
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
