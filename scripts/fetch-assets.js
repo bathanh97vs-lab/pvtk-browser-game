@@ -142,7 +142,9 @@ async function main() {
         try {
           const grantApi=window.__worldolStandalone;
           if(grantApi && typeof grantApi.grantItem==="function") {
-            const granted=grantApi.grantItem(selected.id);
+            const activePlayer=playerNow();
+            if(!activePlayer?.id) throw Error("Không xác định được nhân vật đang mở trong game. Hãy vào trong nhân vật rồi thử lại.");
+            const granted=grantApi.grantItem(selected.id, activePlayer.id);
             info.textContent="Đã thêm "+selected.name+" vào hành trang nhân vật ID "+granted.roleId+" (ô "+(granted.slot+1)+"). Đã lưu vào save game. Hãy tải lại trang game để giao diện túi đồ đồng bộ.";
             return;
           }
@@ -197,10 +199,10 @@ async function main() {
     }
     const apiHook = "    get store() {";
     const grantApi = [
-      "    grantItem(itemId) {",
+      "    grantItem(itemId, activeRoleId) {",
       "      if (!store) throw Error('Kho lưu game chưa sẵn sàng, hãy chờ vào nhân vật.');",
-      "      const roleId = window.__worldolActiveRoleId;",
-      "      if (!Number.isSafeInteger(Number(roleId))) throw Error('Chưa xác định được nhân vật đang đăng nhập. Hãy vào hẳn trong game rồi thử lại.');",
+      "      const roleId = activeRoleId;",
+      "      if (roleId === undefined || roleId === null || !Number.isSafeInteger(Number(roleId))) throw Error('Không nhận được ID của nhân vật đang mở trong game.');",
       "      const role = store.data.characters.find(entry => String(entry.id) === String(roleId));",
       "      if (!role) throw Error('Không tìm thấy nhân vật ID ' + roleId + ' trong dữ liệu lưu.');",
       "      const id = Number(itemId);",
