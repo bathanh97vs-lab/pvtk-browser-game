@@ -178,6 +178,24 @@ async function main() {
   console.log("PVTK_MENU_STRING_HITS",JSON.stringify(menuHits.slice(0,35)));
   console.log("PVTK_PERSISTENCE_HITS",JSON.stringify(persistHits.slice(0,50)));
 
+
+  // Focus item master data and native menu/save hooks without dumping unrelated world data.
+  for (const file of ["assets/www/data/official-v305.json","assets/www/data/content-library.json","assets/www/data/native-commerce.json","assets/www/data/manual-item-grants.json"]) {
+    if (!fs.existsSync(file)) continue;
+    const raw=fs.readFileSync(file,"utf8"); let obj=null; try{obj=JSON.parse(raw)}catch{}
+    const item=obj?.items ?? obj?.catalog ?? obj?.itemCatalog ?? obj?.goods ?? null;
+    const summary=item==null ? {keys:obj&&Object.keys(obj),prefix:raw.slice(0,1200)} :
+      {type:Array.isArray(item)?"array":typeof item,count:Array.isArray(item)?item.length:Object.keys(item).length,sample:Array.isArray(item)?item.slice(0,8):Object.fromEntries(Object.entries(item).slice(0,8))};
+    console.log("PVTK_ITEM_MASTER",file,JSON.stringify(summary).slice(0,18000));
+  }
+  for (const file of ["assets/www/web/home-features.js","assets/www/web/native-features.js","assets/www/web/phone-menu.js"]) {
+    if (!fs.existsSync(file)) continue;
+    const src=fs.readFileSync(file,"utf8"), hits=[];
+    const re=/offlineNativeFeatures|openMenu|Toàn bộ tính năng game|Chức năng offline|localStorage|save|load|new Item|fromBytes|addItem_2/gi;
+    for(const m of src.matchAll(re)){hits.push({term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-1000),Math.min(src.length,m.index+1800))});if(hits.length>=30)break;}
+    console.log("PVTK_FEATURE_HOOKS",file,JSON.stringify(hits));
+  }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
