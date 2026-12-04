@@ -128,6 +128,35 @@ async function main() {
   walkData(root);
   console.log("PVTK_ITEM_DATA_FILES", JSON.stringify(dataFiles.slice(0, 100)));
   console.log("PVTK_INSPECT_JS_CANDIDATES", JSON.stringify(found.slice(0, 35)));
+
+  // Focused inspection: offline menu injection points, local persistence, bag slots and item factories.
+  const focused = [
+    ["assets/www/web/offline.js", /Chức năng offline|Toàn bộ tính năng game|localStorage|indexedDB|save|load|menu|offline|function install|addEventListener/gi, 900, 1800, 45],
+    ["assets/www/analysis/modules/0033.js", /nextFreePos|countFreePos|isValidBagPos|BAG_START|bagEnd|getClone|isValidPos|addItem_3/gi, 450, 1100, 40],
+    ["assets/www/analysis/modules/0010.js", /fromBytes|ItemData|ItemConfig|itemData|itemConfig|new Item|ITEM_TYPE/gi, 500, 1300, 40],
+    ["assets/www/analysis/modules/0018.js", /fromBytes|ItemData|ItemConfig|itemData|itemConfig|ITEM_TYPE/gi, 500, 1300, 30]
+  ];
+  for (const [file, re, before, after, max] of focused) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8"), hits = [];
+    for (const m of src.matchAll(re)) {
+      hits.push({term:m[0],at:m.index,text:src.slice(Math.max(0,m.index-before),Math.min(src.length,m.index+after))});
+      if (hits.length >= max) break;
+    }
+    console.log("PVTK_FOCUSED_CONTEXT", file, JSON.stringify(hits));
+  }
+  // Enumerate likely item/config resources even when their filenames are hashed.
+  const resourceFiles=[];
+  function walkResources(dir) {
+    for (const ent of fs.readdirSync(dir,{withFileTypes:true})) {
+      const full=require("node:path").join(dir,ent.name);
+      if(ent.isDirectory()) walkResources(full);
+      else if(/\.(json|bin|dat|db|txt|xml)$/i.test(ent.name)) resourceFiles.push({file:full,size:fs.statSync(full).size});
+    }
+  }
+  walkResources("assets/www/data");
+  console.log("PVTK_ALL_DATA_RESOURCES",JSON.stringify(resourceFiles.slice(0,300)));
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
