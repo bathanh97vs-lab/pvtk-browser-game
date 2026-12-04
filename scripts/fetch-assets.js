@@ -641,6 +641,35 @@ async function main() {
     console.log("PVTK_GEM_TARGET_COUNT", report.length);
     for (const hit of report) console.log("PVTK_GEM_TARGET", JSON.stringify(hit));
   }
+
+  // Focused trace of the offline packet dispatcher and native quick-inlay controls.
+  {
+    const world = fs.readFileSync("assets/www/client/worldol-standalone.js", "utf8");
+    const probes = [
+      ["packet dispatcher", /handleFrame\\s*\\(data3\\)/g, 800, 10000, 2],
+      ["inlay protocol names", /BAG_ENCHASE|PLAYERBAG_ENCHASE|ENCHASE|attachDone|attachCount/gi, 500, 1000, 30],
+      ["packet type branches", /type\\s*===?\\s*\\d+|case\\s+\\d+\\s*:/g, 180, 380, 35]
+    ];
+    for (const [label,re,before,after,max] of probes) {
+      const hits=[];
+      for (const m of world.matchAll(re)) {
+        hits.push({at:m.index,text:world.slice(Math.max(0,m.index-before),Math.min(world.length,m.index+after))});
+        if(hits.length>=max)break;
+      }
+      console.log("PVTK_GEM_SERVER_TRACE",label,JSON.stringify(hits));
+    }
+    for (const file of ["assets/www/analysis/modules/0462.js","assets/www/analysis/modules/0460.js"]) {
+      if(!fs.existsSync(file))continue;
+      const src=fs.readFileSync(file,"utf8"), hits=[];
+      const re=/20|quick|Quick|attach|Attach|镶嵌|快速/gi;
+      for(const m of src.matchAll(re)){
+        const context=src.slice(Math.max(0,m.index-420),Math.min(src.length,m.index+850));
+        if(/attach|镶嵌|quick|快速/i.test(context))hits.push({term:m[0],at:m.index,text:context});
+        if(hits.length>=45)break;
+      }
+      console.log("PVTK_GEM_QUICK_UI",file,JSON.stringify(hits));
+    }
+  }
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
