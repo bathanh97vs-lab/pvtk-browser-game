@@ -37,6 +37,27 @@ async function main() {
     throw new Error("Expected browser client assets/www/client/standalone.html were not found.");
   }
 
+  // Inspect native gemstone enhancement UI and handlers before applying the cap patch.
+  {
+    const root = "assets/www";
+    const files = [];
+    const walk = dir => {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = require("node:path").join(dir, ent.name);
+        if (ent.isDirectory()) walk(p);
+        else if (/\\.js$/i.test(ent.name)) files.push(p);
+      }
+    };
+    walk(root);
+    for (const file of files) {
+      const src = fs.readFileSync(file, "utf8");
+      for (const term of ["Khảm nam bảo thạch", "Khảm nam nhanh đến 20 viên", "Khảm nam", "镶嵌", "宝石"]) {
+        let at = src.indexOf(term);
+        if (at >= 0) console.log("PVTK_GEM_SOURCE", JSON.stringify({file,term,at,text:src.slice(Math.max(0,at-1800),Math.min(src.length,at+3000))}));
+      }
+    }
+  }
+
   // Install the item-grant UI and local persistence bridge into the original client.
   const offlinePath = "assets/www/web/offline.js";
   let offlineSource = fs.readFileSync(offlinePath, "utf8");
