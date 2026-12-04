@@ -272,6 +272,26 @@ async function main() {
   for(const file of fs.readdirSync(".")){if(/\.js$/.test(file)||/\.json$/.test(file))serverFiles.push(file);}
   console.log("PVTK_SERVER_ROOT_FILES",JSON.stringify(serverFiles));
 
+
+  // Targeted follow-up: item base-data copier, bag slot selection and browser script bootstrap.
+  for (const [file, pats] of [
+    ["assets/www/analysis/modules/0032.js", [/setItemDataTo/g,/setVarItemDataTo/g,/isStackable/g,/fromBytes\s*=\s*function/g,/e\.prototype\.setItem/g]],
+    ["assets/www/analysis/modules/0033.js", [/nextFreePos\s*=\s*function/g,/nextFreePosForType\s*=\s*function/g,/findFreePos\s*=\s*function/g,/isValidPos\s*=\s*function/g,/BAG_START/g]],
+    ["assets/www/client/standalone.html", [/offline\.js/g,/home-features\.js/g,/native-features\.js/g,/<script/g]],
+    ["assets/www/web/offline.js", [/window\.offlineInstall/g,/offlineHomeFeatures/g,/offlineNativeFeatures/g,/processDataBlockFlagMsg/g,/processWorld/g]]
+  ]) {
+    if (!fs.existsSync(file)) continue;
+    const src=fs.readFileSync(file,"utf8");
+    for (const re of pats) {
+      const ms=[...src.matchAll(re)].slice(0,3);
+      for(const m of ms) console.log("PVTK_TARGET",file,re.source,m.index,JSON.stringify(src.slice(Math.max(0,m.index-350),Math.min(src.length,m.index+1700))));
+    }
+  }
+  const mod32=fs.readFileSync("assets/www/analysis/modules/0032.js","utf8");
+  for(const term of ["setItemDataTo","setVarItemDataTo"]) { const at=mod32.indexOf(term); if(at>=0) console.log("PVTK_ITEM_COPIER",term,at,JSON.stringify(mod32.slice(at-180,at+5200))); }
+  const bag=fs.readFileSync("assets/www/analysis/modules/0033.js","utf8");
+  for(const term of ["nextFreePos = function","nextFreePosForType = function","findFreePos = function"]) { const at=bag.indexOf(term); if(at>=0) console.log("PVTK_BAG_SLOT",term,at,JSON.stringify(bag.slice(at-180,at+2600))); }
+
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
