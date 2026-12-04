@@ -36,6 +36,26 @@ async function main() {
   if (!fs.existsSync("assets/www/client/standalone.html")) {
     throw new Error("Expected browser client assets/www/client/standalone.html were not found.");
   }
+  // Temporary source inspection: locate the real offline menu and inventory handlers.
+  const root = "assets/www";
+  const terms = /inventory|backpack|bag|item|goods|prop|offline|addItem|addGoods|背包|物品|道具|仓库|添加|离线/gi;
+  const found = [];
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = require("node:path").join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (/\\.js$/i.test(ent.name)) {
+        const st = fs.statSync(full);
+        if (st.size > 20_000_000) continue;
+        const src = fs.readFileSync(full, "utf8");
+        const hits = [...src.matchAll(terms)].slice(0, 80).map(m => m[0].toLowerCase());
+        if (hits.length) found.push({ full, hits: [...new Set(hits)].slice(0, 18), size: st.size });
+      }
+    }
+  }
+  walk(root);
+  found.sort((a,b) => b.hits.length-a.hits.length);
+  console.log("PVTK_INSPECT_JS_CANDIDATES", JSON.stringify(found.slice(0, 35)));
   fs.unlinkSync(apkPath);
   console.log("PVTK browser client assets are ready.");
 }
