@@ -15,7 +15,8 @@ async function extract(baseApk,publicDir,hero="alchemist",atlasBase=null){
  if(!frames||typeof frames!=="object")throw new Error("Alchemist plist has no frames dictionary");
  const atlas=path.join(publicDir,"previews",(atlasBase?path.basename(atlasBase):hero+"0")+".png"),atlasMeta=await sharp(atlas).metadata(),meta=parsed.metadata||{};
  if(!atlasMeta.width||!atlasMeta.height)throw new Error("Decoded atlas dimensions are unavailable");
- const out=path.join(publicDir,"sprites",hero);fs.mkdirSync(out,{recursive:true});
+ const atlasKey=atlasBase?path.basename(atlasBase):hero+"0";
+ const out=path.join(publicDir,"sprites",hero,atlasKey);fs.mkdirSync(out,{recursive:true});
  const records=[],skipped=[];
  for(const [name,f] of Object.entries(frames)){
    const rect=nums(f.textureRect||f.frame),size=nums(f.spriteSize);
@@ -30,11 +31,12 @@ async function extract(baseApk,publicDir,hero="alchemist",atlasBase=null){
      const safeName=String(name).replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._-]/g,"_");
      const filename=safeName+".png";
      await image.png().toFile(path.join(out,filename));
-     records.push({name,file:"/sprites/"+hero+"/"+filename,x,y,width:size[0]||rw,height:size[1]||rh,rotated:!!(f.textureRotated||f.rotated),sourceSize:f.spriteSourceSize||f.sourceSize||null,offset:f.spriteOffset||f.offset||null});
+     records.push({name,file:"/sprites/"+hero+"/"+atlasKey+"/"+filename,x,y,width:size[0]||rw,height:size[1]||rh,rotated:!!(f.textureRotated||f.rotated),sourceSize:f.spriteSourceSize||f.sourceSize||null,offset:f.spriteOffset||f.offset||null});
    }catch(e){skipped.push({name,reason:e.message||String(e)});}
  }
- const report={hero,plistPath,format:meta.format||null,atlas:"/previews/"+hero+"0.png",atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,frames:records,skipped};
- fs.writeFileSync(path.join(publicDir,hero+"-sprites.json"),JSON.stringify(report,null,2));
- return {plistPath,atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,manifest:"/"+hero+"-sprites.json",sample:records.slice(0,8)};
+ const manifestName=atlasKey+"-sprites.json";
+ const report={hero,atlas:atlasKey,plistPath,format:meta.format||null,atlas:"/previews/"+atlasKey+".png",atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,frames:records,skipped};
+ fs.writeFileSync(path.join(publicDir,manifestName),JSON.stringify(report,null,2));
+ return {plistPath,atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,manifest:"/"+manifestName,sample:records.slice(0,8)};
 }
 module.exports={extract};
