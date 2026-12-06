@@ -116,11 +116,24 @@ async function main(){
   return {path:file,bytes:b.length,headerHex:b.subarray(0,128).toString("hex"),zlibSamples,printableTokenCount:unique.length,tokenSamples:unique.slice(0,24),animationCandidates:relevant};
  });
  const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
+ const asArray=value=>value==null?[]:Array.isArray(value)?value:[value];
+ const summarizeBone=bone=>({name:bone?.name||null,parent:bone?.parent??null,x:bone?.x??0,y:bone?.y??0,z:bone?.z??0,display:asArray(bone?.display_data).map(d=>({name:d?.name||null,displayType:d?.displayType??null,skin:asArray(d?.skin_data).map(sk=>({x:sk?.x??0,y:sk?.y??0,cX:sk?.cX??1,cY:sk?.cY??1,kX:sk?.kX??0,kY:sk?.kY??0}))}))});
  const csbDecodedSamples=[];
- for(const file of csbFiles.slice(0,1)){
-  try{const parsed=parseCocoBinary(read(base,file));const root=parsed.root||{};csbDecodedSamples.push({path:file,header:parsed.header,payloadBytes:parsed.payloadBytes,rootKeys:Object.keys(root),rootTypes:Object.fromEntries(Object.entries(root).map(([k,v])=>[k,{type:Array.isArray(v)?"array":typeof v,keys:v&&typeof v==="object"?Object.keys(v).slice(0,20):[],preview:typeof v==="string"?v.slice(0,100):undefined,children:v&&typeof v==="object"?Object.fromEntries(Object.entries(v).slice(0,12).map(([ck,cv])=>[ck,{type:Array.isArray(cv)?"array":typeof cv,keys:cv&&typeof cv==="object"?Object.keys(cv).slice(0,16):[],sample:Array.isArray(cv)?cv.slice(0,2).map(z=>z&&typeof z==="object"?Object.keys(z).slice(0,12):z):undefined}])):undefined}])),debug:parsed.debug,contentScale:root.content_scale,configFiles:root.config_file_path});}
-  catch(error){csbDecodedSamples.push({path:file,error:error.message||String(error)});}
+ const csbAnimationExports=[];
+ for(const file of csbFiles){
+  try{
+   const parsed=parseCocoBinary(read(base,file)),root=parsed.root||{},arm=root.armature_data||{},anim=root.animation_data||{};
+   const bones=asArray(arm.bone_data),moves=asArray(anim.mov_data);
+   const exportedMoves=moves.map(move=>{
+    const tracks=asArray(move?.mov_bone_data).map(track=>({boneName:track?.name||null,delay:track?.dl??0,frames:asArray(track?.frame_data).map(frame=>({frameIndex:frame?.fi??0,x:frame?.x??0,y:frame?.y??0,z:frame?.z??0,scaleX:frame?.cX??1,scaleY:frame?.cY??1,skewX:frame?.kX??0,skewY:frame?.kY??0,tweenType:frame?.twE??0,tweenFrame:frame?.tweenFrame??0,displaySource:frame?.bd_src??null,displayTarget:frame?.bd_dst??null}))}));
+    return {name:move?.name||null,duration:move?.dr??null,loop:move?.lp??false,tweenDuration:move?.drTW??0,tracks};
+   });
+   const entry={path:file,armatureName:arm?.name||null,bones:bones.map(summarizeBone),animations:exportedMoves};
+   csbAnimationExports.push(entry);
+   if(csbDecodedSamples.length<1)csbDecodedSamples.push({path:file,header:parsed.header,rootKeys:Object.keys(root),boneCount:bones.length,bones:bones.slice(0,2).map(summarizeBone),movementCount:moves.length,animations:exportedMoves.map(m=>({...m,tracks:m.tracks.map(t=>({...t,frames:t.frames.slice(0,5)}))})),contentScale:root.content_scale,configFiles:root.config_file_path,debug:parsed.debug});
+  }catch(error){csbAnimationExports.push({path:file,error:error.message||String(error)});}
  }
+ const csbExportSummary={fileCount:csbAnimationExports.length,parsedCount:csbAnimationExports.filter(x=>!x.error).length,failedCount:csbAnimationExports.filter(x=>x.error).length,armatures:csbAnimationExports.reduce((n,x)=>n+(x.bones?.length||0),0),animations:csbAnimationExports.reduce((n,x)=>n+(x.animations?.length||0),0),tracks:csbAnimationExports.reduce((n,x)=>n+(x.animations||[]).reduce((m,a)=>m+a.tracks.length,0),0),frames:csbAnimationExports.reduce((n,x)=>n+(x.animations||[]).reduce((m,a)=>m+a.tracks.reduce((k,t)=>k+t.frames.length,0),0),0)};
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
@@ -144,10 +157,10 @@ async function main(){
 
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
- fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
+ const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbExportSummary,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));\n fs.writeFileSync(path.join(outDir,"csb-animations.json"),JSON.stringify({format:"cocos-studio-csb-extract-v1",summary:csbExportSummary,files:csbAnimationExports},null,2));
  console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));
- console.log("[xapk-inspect] CSB-DECODED-SAMPLES "+JSON.stringify(csbDecodedSamples));
+ console.log("[xapk-inspect] CSB-DECODED-SAMPLES "+JSON.stringify(csbDecodedSamples));\n console.log("[xapk-inspect] CSB-EXPORT-SUMMARY "+JSON.stringify(csbExportSummary));
  console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.slice(0,12)));
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
