@@ -257,13 +257,25 @@ draw();
    };
    poseCache.set(name,pose);return pose;
   };
-  const renderScale=0.55;
-  currentTracks.forEach(({track,img,sprite,bone,skin,layer,trimOffset})=>{
+  stage.style.height='390px';
+  const poseItems=currentTracks.map(record=>{
+   const key=keyAt(record.track)||{},pose=worldPose({track:record.track,bone:record.bone});
+   const sx=pose.sx*Number(record.skin?.cX||1),sy=pose.sy*Number(record.skin?.cY||1);
+   const ox=Number(record.skin?.x||0)*pose.sx+record.trimOffset[0],oy=Number(record.skin?.y||0)*pose.sy+record.trimOffset[1];
+   const cx=pose.x+ox,cy=pose.y+oy;
+   const w=Number(record.sprite?.width||record.img.naturalWidth||0)*Math.abs(sx),h=Number(record.sprite?.height||record.img.naturalHeight||0)*Math.abs(sy);
+   return {...record,key,pose,cx,cy,w,h};
+  });
+  const bounds=poseItems.filter(x=>x.sprite).reduce((b,x)=>({minX:Math.min(b.minX,x.cx-x.w/2),maxX:Math.max(b.maxX,x.cx+x.w/2),minY:Math.min(b.minY,x.cy-x.h/2),maxY:Math.max(b.maxY,x.cy+x.h/2)}),{minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+  const centerX=(bounds.minX+bounds.maxX)/2,centerY=(bounds.minY+bounds.maxY)/2;
+  const boxW=Math.max(1,bounds.maxX-bounds.minX),boxH=Math.max(1,bounds.maxY-bounds.minY);
+  const renderScale=Math.min(0.55,(stage.clientWidth-32)/boxW,(stage.clientHeight-58)/boxH);
+  poseItems.forEach(({track,img,sprite,bone,skin,layer,pose,cx,cy,key})=>{
    const key=keyAt(track);if(!key)return;
    const pose=worldPose({track,bone});
    const sx=pose.sx*Number(skin.cX||1)*renderScale,sy=pose.sy*Number(skin.cY||1)*renderScale;
-   const x=(pose.x+Number(skin.x||0)*pose.sx+trimOffset[0])*renderScale;
-   const y=(pose.y+Number(skin.y||0)*pose.sy+trimOffset[1])*renderScale;
+   const x=(cx-centerX)*renderScale;
+   const y=(cy-centerY)*renderScale;
    const angle=pose.angle+Number(skin.kX||0);
    layer.style.zIndex=String(Number(bone?.z||0)+Number(key.z||0));
    if(sprite){
