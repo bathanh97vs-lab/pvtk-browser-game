@@ -160,9 +160,57 @@ async function main(){
   }catch(error){additionalHeroExtractions.push({hero,atlas:path.basename(atlasBase),error:error.message||String(error)});}
  }
 
+ // Extract atlases referenced by buff/effect CSB files, not only hero atlases.
+ const buffAtlasExtractions=[];
+ const sharp=appRequire("sharp"),plistLib=appRequire("plist");
+ const archiveNames=new Set(list(base));
+ const seenBuffAtlases=new Set();
+ for(const item of csbAnimationExports.filter(x=>!x.error&&x.path.startsWith("assets/anim/buff/"))){
+  const plistRef=item.atlas?.plist||null;
+  if(!plistRef)continue;
+  const plistName=path.posix.basename(plistRef);
+  const atlasKey=plistName.replace(/\\.plist$/i,"");
+  const folder=path.posix.dirname(item.path);
+  const atlasBase=plistRef.includes("/")?plistRef.replace(/\\.plist$/i,""):path.posix.join(folder,atlasKey);
+  if(seenBuffAtlases.has(atlasBase))continue;
+  seenBuffAtlases.add(atlasBase);
+  const plistPath=archiveNames.has(atlasBase+".plist")?atlasBase+".plist":null;
+  const colorPath=atlasBase+".pvr.ccz",alphaPath=atlasBase+"@alpha.pvr.ccz";
+  try{
+   if(!plistPath||!archiveNames.has(colorPath)||!archiveNames.has(alphaPath))throw new Error("Missing plist/color/alpha atlas files");
+   const color=parsePKM(read(base,colorPath)),alpha=parsePKM(read(base,alphaPath));
+   if(color.version!=="10"||alpha.version!=="10"||color.format!==0||alpha.format!==0||color.width!==alpha.width||color.height!==alpha.height)throw new Error("Unsupported PKM/ETC1 pair");
+   const rgb=decodeETC1RGB(color.payload,color.width,color.height),aRgb=decodeETC1RGB(alpha.payload,alpha.width,alpha.height),count=color.width*color.height,rgba=Buffer.alloc(count*4);
+   if(rgb.length!==count*3||aRgb.length!==count*3)throw new Error("Unexpected ETC1 buffer length");
+   for(let i=0,j=0;i<count;i++,j+=3){const d=i*4;rgba[d]=rgb[j];rgba[d+1]=rgb[j+1];rgba[d+2]=rgb[j+2];rgba[d+3]=aRgb[j];}
+   const png=makePNG(rgba,color.width,color.height,false),previewDir=path.join(outDir,"previews");
+   fs.mkdirSync(previewDir,{recursive:true});fs.writeFileSync(path.join(previewDir,atlasKey+".png"),png);
+   const parsed=plistLib.parse(read(base,plistPath).toString("utf8")),frames=parsed.frames||parsed.Frames||{};
+   const meta=await sharp(path.join(previewDir,atlasKey+".png")).metadata();
+   const out=path.join(outDir,"sprites","buff",atlasKey);fs.mkdirSync(out,{recursive:true});
+   const records=[],skipped=[];
+   const nums=v=>{const a=String(v||"").match(/[0-9.-]+/g);return a?a.map(Number):[];};
+   for(const [name,frame] of Object.entries(frames)){
+    const rect=nums(frame.textureRect||frame.frame),size=nums(frame.spriteSize);
+    if(rect.length<4){skipped.push({name,reason:"invalid textureRect"});continue;}
+    const [x,y,w,h]=rect,left=Math.round(x),top=Math.round(y),width=Math.round(w),height=Math.round(h);
+    if(![left,top,width,height].every(Number.isFinite)||left<0||top<0||width<1||height<1||left+width>meta.width||top+height>meta.height){skipped.push({name,reason:"rectangle outside atlas"});continue;}
+    try{
+     let image=sharp(path.join(previewDir,atlasKey+".png")).extract({left,top,width,height});
+     if(frame.textureRotated===true||frame.rotated===true)image=image.rotate(270);
+     const filename=String(name).replace(/\\.[^.]+$/,"").replace(/[^a-zA-Z0-9._-]/g,"_")+".png";
+     await image.png().toFile(path.join(out,filename));
+     records.push({name,file:"/sprites/buff/"+atlasKey+"/"+filename,x,y,width:size[0]||w,height:size[1]||h,rotated:!!(frame.textureRotated||frame.rotated),sourceSize:frame.spriteSourceSize||frame.sourceSize||null,offset:frame.spriteOffset||frame.offset||null});
+    }catch(error){skipped.push({name,reason:error.message||String(error)});}
+   }
+   const report={hero:"buff",atlas:atlasKey,plistPath,atlas:"/previews/"+atlasKey+".png",atlasWidth:meta.width,atlasHeight:meta.height,frameCount:records.length,skippedCount:skipped.length,frames:records,skipped};
+   fs.writeFileSync(path.join(outDir,atlasKey+"-sprites.json"),JSON.stringify(report,null,2));
+   buffAtlasExtractions.push({atlas:atlasKey,plistPath,frameCount:records.length,skippedCount:skipped.length,manifest:"/"+atlasKey+"-sprites.json"});
+  }catch(error){buffAtlasExtractions.push({atlas:atlasKey,plistPath,error:error.message||String(error)});}
+ }
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbExportSummary,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ const report={buffAtlasExtractions,additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbExportSummary,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
  fs.writeFileSync(path.join(outDir,"csb-animations.json"),JSON.stringify({format:"cocos-studio-csb-extract-v1",summary:csbExportSummary,files:csbAnimationExports},null,2));
  console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));
@@ -172,6 +220,7 @@ async function main(){
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
  console.log("[xapk-inspect] ADDITIONAL-HERO-SPRITES "+JSON.stringify(additionalHeroExtractions));
+ console.log("[xapk-inspect] BUFF-ATLAS-SPRITES "+JSON.stringify(buffAtlasExtractions));
  console.log("[xapk-inspect] SPRITES-EXTRACTED "+JSON.stringify({texturePreview,spriteExtraction,encryptedJsonCount:encrypted.length,apkCount:apks.length,obbCount:obbs.length}));
  console.log("[xapk-inspect] Inventory written.");
 }
