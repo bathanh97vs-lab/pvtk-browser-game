@@ -25,7 +25,7 @@ async function extract(baseApk,publicDir){
    try{
      let image=sharp(atlas).extract({left,top,width:extractWidth,height:extractHeight});
      if(f.textureRotated===true||f.rotated===true)image=image.rotate(270);
-     const filename=String(name).replace(/[^a-zA-Z0-9._-]/g,"_")+".png";
+     const safeName=String(name).replace(/\\.[^.]+$/,"").replace(/[^a-zA-Z0-9._-]/g,"_");\n     const filename=safeName+".png";
      await image.png().toFile(path.join(out,filename));
      records.push({name,file:"/sprites/alchemist/"+filename,x,y,width:size[0]||rw,height:size[1]||rh,rotated:!!(f.textureRotated||f.rotated),sourceSize:f.spriteSourceSize||f.sourceSize||null,offset:f.spriteOffset||f.offset||null});
    }catch(e){skipped.push({name,reason:e.message||String(e)});}
