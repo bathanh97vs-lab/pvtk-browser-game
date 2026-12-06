@@ -7,31 +7,31 @@ const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 function nums(v){const a=String(v||"").match(/[0-9.-]+/g);return a?a.map(Number):[];}
 async function extract(baseApk,publicDir){
  const names=execFileSync("unzip",["-Z1",baseApk],{encoding:"utf8"}).split(String.fromCharCode(10));
- const plistPath=names.find(n=>n==="assets/anim/hero/alchemist/alchemist0.plist") ||
-   names.find(n=>n.startsWith("assets/anim/hero/alchemist/")&&n.endsWith(".plist"));
+ const plistPath=names.find(n=>n==="assets/anim/hero/alchemist/alchemist0.plist")||names.find(n=>n.startsWith("assets/anim/hero/alchemist/")&&n.endsWith(".plist"));
  if(!plistPath)throw new Error("Alchemist atlas plist was not found in the base APK");
- const parsed=plist.parse(read(baseApk,plistPath).toString("utf8"));
- const frames=parsed.frames||parsed.Frames;
+ const parsed=plist.parse(read(baseApk,plistPath).toString("utf8")),frames=parsed.frames||parsed.Frames;
  if(!frames||typeof frames!=="object")throw new Error("Alchemist plist has no frames dictionary");
- const atlas=path.join(publicDir,"previews","alchemist0.png");
- const meta=parsed.metadata||{};
+ const atlas=path.join(publicDir,"previews","alchemist0.png"),atlasMeta=await sharp(atlas).metadata(),meta=parsed.metadata||{};
+ if(!atlasMeta.width||!atlasMeta.height)throw new Error("Decoded atlas dimensions are unavailable");
  const out=path.join(publicDir,"sprites","alchemist");fs.mkdirSync(out,{recursive:true});
- const records=[];
+ const records=[],skipped=[];
  for(const [name,f] of Object.entries(frames)){
    const rect=nums(f.textureRect||f.frame),size=nums(f.spriteSize);
-   if(rect.length<4)continue;
-   const [x,y,rw,rh]=rect;const width=size[0]||rw,height=size[1]||rh;
-   const left=Math.max(0,Math.round(x)),top=Math.max(0,Math.round(y));
-   const extractWidth=Math.max(1,Math.round(rw)),extractHeight=Math.max(1,Math.round(rh));
-   let image=sharp(atlas).extract({left,top,width:extractWidth,height:extractHeight});
-   if(f.textureRotated===true||f.rotated===true)image=image.rotate(270);
-   const filename=String(name).replace(/[^a-zA-Z0-9._-]/g,"_")+".png";
-   const target=path.join(out,filename);
-   await image.png().toFile(target);
-   records.push({name,file:"/sprites/alchemist/"+filename,x,y,width,height,rotated:!!(f.textureRotated||f.rotated),sourceSize:f.spriteSourceSize||f.sourceSize||null,offset:f.spriteOffset||f.offset||null});
+   if(rect.length<4){skipped.push({name,reason:"invalid textureRect"});continue;}
+   const [x,y,rw,rh]=rect,left=Math.round(x),top=Math.round(y),extractWidth=Math.round(rw),extractHeight=Math.round(rh);
+   if(![left,top,extractWidth,extractHeight].every(Number.isFinite)||left<0||top<0||extractWidth<1||extractHeight<1||left+extractWidth>atlasMeta.width||top+extractHeight>atlasMeta.height){
+     skipped.push({name,reason:"rectangle outside atlas",rect:[x,y,rw,rh]});continue;
+   }
+   try{
+     let image=sharp(atlas).extract({left,top,width:extractWidth,height:extractHeight});
+     if(f.textureRotated===true||f.rotated===true)image=image.rotate(270);
+     const filename=String(name).replace(/[^a-zA-Z0-9._-]/g,"_")+".png";
+     await image.png().toFile(path.join(out,filename));
+     records.push({name,file:"/sprites/alchemist/"+filename,x,y,width:size[0]||rw,height:size[1]||rh,rotated:!!(f.textureRotated||f.rotated),sourceSize:f.spriteSourceSize||f.sourceSize||null,offset:f.spriteOffset||f.offset||null});
+   }catch(e){skipped.push({name,reason:e.message||String(e)});}
  }
- const report={plistPath,format:meta.format||null,atlas:"/previews/alchemist0.png",frameCount:records.length,frames:records};
+ const report={plistPath,format:meta.format||null,atlas:"/previews/alchemist0.png",atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,frames:records,skipped};
  fs.writeFileSync(path.join(publicDir,"alchemist-sprites.json"),JSON.stringify(report,null,2));
- return {plistPath,frameCount:records.length,manifest:"/alchemist-sprites.json",sample:records.slice(0,8)};
+ return {plistPath,atlasWidth:atlasMeta.width,atlasHeight:atlasMeta.height,frameCount:records.length,skippedCount:skipped.length,manifest:"/alchemist-sprites.json",sample:records.slice(0,8)};
 }
 module.exports={extract};
