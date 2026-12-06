@@ -13,7 +13,7 @@ async function extract(baseApk,publicDir,hero="alchemist",atlasBase=null){
  if(!plistPath)throw new Error("Alchemist atlas plist was not found in the base APK");
  const parsed=plist.parse(read(baseApk,plistPath).toString("utf8")),frames=parsed.frames||parsed.Frames;
  if(!frames||typeof frames!=="object")throw new Error("Alchemist plist has no frames dictionary");
- const atlas=path.join(publicDir,"previews",hero+"0.png"),atlasMeta=await sharp(atlas).metadata(),meta=parsed.metadata||{};
+ const atlas=path.join(publicDir,"previews",(atlasBase?path.basename(atlasBase):hero+"0")+".png"),atlasMeta=await sharp(atlas).metadata(),meta=parsed.metadata||{};
  if(!atlasMeta.width||!atlasMeta.height)throw new Error("Decoded atlas dimensions are unavailable");
  const out=path.join(publicDir,"sprites",hero);fs.mkdirSync(out,{recursive:true});
  const records=[],skipped=[];
