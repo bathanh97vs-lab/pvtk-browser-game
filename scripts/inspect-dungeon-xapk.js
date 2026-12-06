@@ -9,8 +9,7 @@ const root=path.resolve(__dirname,".."),outDir=path.join(root,"dungeon-survival"
 const appRequire=createRequire(path.join(root,"dungeon-survival","package.json"));
 const {decodeETC1RGB,makePNG}=appRequire("tex-decoder");
 const {extract:extractSprites}=require("./extract-alchemist-sprites");
-const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?
-/).filter(Boolean);
+const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?\n/).filter(Boolean);
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
 function parsePKM(gzipBytes){
