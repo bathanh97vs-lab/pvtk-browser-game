@@ -26,7 +26,7 @@ function parseCocoBinary(fileBytes){
  const active=new Set();
  function decodeNode(offset,depth=0){
   if(depth>48)throw new Error("Coco tree exceeds depth limit");
-  const n=nodeAt(offset),key=n.objectIndex>=0&&n.attributeIndex>=0?readCString(attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).nameOffset):null;
+  const n=nodeAt(offset),label=readCString(header.stringMemAddr+n.valueOffset),key=n.objectIndex>=0&&n.attributeIndex>=0?readCString(attributeAt(header.attribMemAddr+objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).nameOffset):(n.objectIndex<0&&n.attributeIndex<0&&n.childCount===1?label:null);
   let type,value;
   if(n.objectIndex>=0){
    if(n.attributeIndex>=0){const t=attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).type;type=({N:0,F:1,T:2,O:3,A:4,S:5,V:6})[t];}
