@@ -1,5 +1,7 @@
 const fs=require("node:fs"),path=require("node:path");
-const {createRequire}=require("node:module");\nconst appRequire=createRequire(path.join(__dirname,"../dungeon-survival/package.json"));\nconst sharp=appRequire("sharp"),plist=appRequire("plist");
+const {createRequire}=require("node:module");
+const appRequire=createRequire(path.join(__dirname,"../dungeon-survival/package.json"));
+const sharp=appRequire("sharp"),plist=appRequire("plist");
 const {execFileSync}=require("node:child_process");
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 function nums(v){const a=String(v||"").match(/[0-9.-]+/g);return a?a.map(Number):[];}
