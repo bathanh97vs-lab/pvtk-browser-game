@@ -58,20 +58,21 @@ async function main(){
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
  const additionalHeroExtractions=[];
- for(const hero of ["assassin","emolieshou","longnv","mushi","musketeer","shengqis","zhanbushi"]){
-  const colorPath="assets/anim/hero/"+hero+"/"+hero+"0.pvr.ccz";
-  const alphaPath="assets/anim/hero/"+hero+"/"+hero+"0@alpha.pvr.ccz";
-  if(!list(base).includes(colorPath)||!list(base).includes(alphaPath))continue;
+ const allHeroAtlases=heroAtlasInventory.flatMap(item=>item.atlases.map(atlas=>({hero:item.directory.split("/").pop(),...atlas}))).filter(a=>a.hero!=="alchemist"&&a.plist&&a.color&&a.alpha);
+ for(const atlasInfo of allHeroAtlases){
+  const {hero,base:atlasBase}=atlasInfo;
+  const colorPath=atlasBase+".pvr.ccz",alphaPath=atlasBase+"@alpha.pvr.ccz";
   try{
    const color=parsePKM(read(base,colorPath)),alpha=parsePKM(read(base,alphaPath));
    if(color.version!=="10"||alpha.version!=="10"||color.format!==0||alpha.format!==0||color.width!==alpha.width||color.height!==alpha.height)throw new Error("Unsupported PKM/ETC1 pair");
    const rgb=decodeETC1RGB(color.payload,color.width,color.height),aRgb=decodeETC1RGB(alpha.payload,alpha.width,alpha.height),count=color.width*color.height,rgba=Buffer.alloc(count*4);
    if(rgb.length!==count*3||aRgb.length!==count*3)throw new Error("Unexpected ETC1 buffer length");
    for(let i=0,j=0;i<count;i++,j+=3){const d=i*4;rgba[d]=rgb[j];rgba[d+1]=rgb[j+1];rgba[d+2]=rgb[j+2];rgba[d+3]=aRgb[j];}
-   const png=makePNG(rgba,color.width,color.height,false),previewDir=path.join(outDir,"previews");fs.mkdirSync(previewDir,{recursive:true});fs.writeFileSync(path.join(previewDir,hero+"0.png"),png);
-   const extracted=await extractSprites(base,outDir,hero);
-   additionalHeroExtractions.push({hero,...extracted});
-  }catch(error){additionalHeroExtractions.push({hero,error:error.message||String(error)});}
+   const png=makePNG(rgba,color.width,color.height,false),previewDir=path.join(outDir,"previews");fs.mkdirSync(previewDir,{recursive:true});
+   const atlasName=path.basename(atlasBase);fs.writeFileSync(path.join(previewDir,atlasName+".png"),png);
+   const extracted=await extractSprites(base,outDir,hero,atlasBase);
+   additionalHeroExtractions.push({hero,atlas:atlasName,...extracted});
+  }catch(error){additionalHeroExtractions.push({hero,atlas:path.basename(atlasBase),error:error.message||String(error)});}
  }
 
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
