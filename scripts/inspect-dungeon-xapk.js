@@ -158,9 +158,11 @@ async function main(){
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
  const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbExportSummary,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
- fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));\n fs.writeFileSync(path.join(outDir,"csb-animations.json"),JSON.stringify({format:"cocos-studio-csb-extract-v1",summary:csbExportSummary,files:csbAnimationExports},null,2));
+ fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
+ fs.writeFileSync(path.join(outDir,"csb-animations.json"),JSON.stringify({format:"cocos-studio-csb-extract-v1",summary:csbExportSummary,files:csbAnimationExports},null,2));
  console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));
- console.log("[xapk-inspect] CSB-DECODED-SAMPLES "+JSON.stringify(csbDecodedSamples));\n console.log("[xapk-inspect] CSB-EXPORT-SUMMARY "+JSON.stringify(csbExportSummary));
+ console.log("[xapk-inspect] CSB-DECODED-SAMPLES "+JSON.stringify(csbDecodedSamples));
+ console.log("[xapk-inspect] CSB-EXPORT-SUMMARY "+JSON.stringify(csbExportSummary));
  console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.slice(0,12)));
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
