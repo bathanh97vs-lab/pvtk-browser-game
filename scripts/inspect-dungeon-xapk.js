@@ -7,8 +7,10 @@ const url=process.env.DUNGEON_XAPK_URL;
 if(!url){console.log("[xapk-inspect] DUNGEON_XAPK_URL is not set; skipping.");process.exit(0);}
 const root=path.resolve(__dirname,".."),outDir=path.join(root,"dungeon-survival","public"),work=fs.mkdtempSync(path.join(os.tmpdir(),"dungeon-xapk-")),xapk=path.join(work,"source.xapk");
 const appRequire=createRequire(path.join(root,"dungeon-survival","package.json"));
-const {decodeETC1RGB,makePNG}=appRequire("tex-decoder");\nconst {extract:extractSprites}=require("./extract-alchemist-sprites");
-const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?\n/).filter(Boolean);
+const {decodeETC1RGB,makePNG}=appRequire("tex-decoder");
+const {extract:extractSprites}=require("./extract-alchemist-sprites");
+const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?
+/).filter(Boolean);
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
 function parsePKM(gzipBytes){
@@ -45,7 +47,8 @@ async function main(){
  let base=null,arm=null;const apkReports=[];
  for(const n of apks){const f=path.join(parts,n);if(!fs.existsSync(f))continue;const es=list(f),assets=es.filter(x=>x.startsWith("assets/")),libs=es.filter(x=>/^lib\//.test(x));apkReports.push({name:n,bytes:fs.statSync(f).size,entryCount:es.length,assetsCount:assets.length,libraries:libs,extensions:extCount(assets)});if(!/^config\./i.test(path.basename(n)))base=f;if(/config\.arm64_v8a\.apk$/i.test(n))arm=f;}
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
- const texturePreview=decodeAtlas(base,outDir);\n const spriteExtraction=await extractSprites(base,outDir);
+ const texturePreview=decodeAtlas(base,outDir);
+ const spriteExtraction=await extractSprites(base,outDir);
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
  const report={inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
