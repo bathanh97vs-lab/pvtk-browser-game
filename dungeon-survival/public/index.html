@@ -46,8 +46,8 @@ h2{font-size:15px;margin:0 0 12px;color:#f0d49b}.hero{display:flex;gap:10px;alig
 </aside></div>
 
 <section class="asset-lab">
-<h2>PHÒNG KIỂM TRA TÀI NGUYÊN GỐC · ALCHEMIST</h2>
-<p>Ảnh atlas đã giải mã và các khung sprite được tách tự động từ APK. Chọn một khung để phóng to. Đây là bước kiểm tra đồ họa; chưa phải hoạt ảnh nhân vật hoàn chỉnh.</p>
+<h2>THƯ VIỆN TÀI NGUYÊN NHÂN VẬT GỐC</h2>
+<p>Ảnh atlas đã giải mã và các khung sprite được tách tự động từ APK. Chọn nhân vật và khung ảnh để kiểm tra. Đây là thư viện tài nguyên; chưa phải hoạt ảnh nhân vật hoàn chỉnh.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px"><label for="heroSelect" style="color:var(--muted);font-size:12px">Nhân vật:</label><select id="heroSelect" style="background:#111923;color:#fff;border:1px solid #59677a;border-radius:8px;padding:8px;max-width:100%"></select></div>
 <div class="asset-view">
 <div><div class="asset-main" id="assetMain"><span>Đang tải atlas...</span></div><div class="asset-status" id="assetStatus">Đang đọc danh sách sprite...</div></div>
 <div class="asset-grid" id="assetGrid" aria-label="Các khung sprite Alchemist"></div>
@@ -99,24 +99,41 @@ fetch('/api/health').then(r=>r.json()).then(d=>{if(d.status==='ok')log('Cloud se
 draw();
 </script>
 <script>
-(async function loadAlchemistAssets(){
- const main=document.getElementById('assetMain'),grid=document.getElementById('assetGrid'),status=document.getElementById('assetStatus');
- if(!main||!grid||!status)return;
+(async function loadHeroAssets(){
+ const main=document.getElementById('assetMain'),grid=document.getElementById('assetGrid'),status=document.getElementById('assetStatus'),select=document.getElementById('heroSelect');
+ if(!main||!grid||!status||!select)return;
+ const heroes=[
+  {id:'alchemist0',name:'Alchemist'},
+  {id:'assassin0',name:'Assassin'},
+  {id:'emolieshou0',name:'Emolieshou'},
+  {id:'longnv0',name:'Longnv'},
+  {id:'mushi0',name:'Mushi'},
+  {id:'musketeer0',name:'Musketeer'},
+  {id:'shengqis0',name:'Shengqis · Atlas 0'},
+  {id:'shengqis1',name:'Shengqis · Atlas 1'},
+  {id:'zhanbushi0',name:'Zhanbushi'}
+ ];
  function show(src,label,button){
   main.innerHTML='';const img=document.createElement('img');img.src=src;img.alt=label;img.onerror=()=>{main.textContent='Không tải được ảnh: '+src};main.appendChild(img);
   grid.querySelectorAll('button').forEach(b=>b.classList.remove('selected'));if(button)button.classList.add('selected');
   status.textContent=label;
  }
- try{
-  const response=await fetch('/alchemist-sprites.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();
-  show(data.atlas||'/previews/alchemist0.png','Atlas gốc · '+data.atlasWidth+' × '+data.atlasHeight,null);
-  for(const frame of data.frames||[]){
-   const b=document.createElement('button');const img=document.createElement('img');img.loading='lazy';img.src=frame.file;img.alt=frame.name;
-   const caption=document.createElement('small');caption.textContent=frame.name;b.append(img,caption);b.addEventListener('click',()=>show(frame.file,frame.name+' · '+frame.width+' × '+frame.height,b));grid.appendChild(b);
-  }
-  status.textContent='Đã nạp '+(data.frames||[]).length+' khung; bỏ qua '+(data.skippedCount||0)+' mục không hợp lệ. Nhấn thumbnail để xem từng ảnh.';
- }catch(error){main.textContent='Chưa tải được dữ liệu sprite.';status.textContent='Lỗi: '+error.message}
+ async function load(id){
+  main.textContent='Đang tải atlas...';grid.innerHTML='';status.textContent='Đang đọc '+id+'...';
+  try{
+   const response=await fetch('/'+id+'-sprites.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
+   const data=await response.json();
+   show(data.atlas||('/previews/'+id+'.png'),'Atlas '+id+' · '+data.atlasWidth+' × '+data.atlasHeight,null);
+   for(const frame of data.frames||[]){
+    const b=document.createElement('button');const img=document.createElement('img');img.loading='lazy';img.src=frame.file;img.alt=frame.name;
+    const caption=document.createElement('small');caption.textContent=frame.name;b.append(img,caption);b.addEventListener('click',()=>show(frame.file,frame.name+' · '+frame.width+' × '+frame.height,b));grid.appendChild(b);
+   }
+   status.textContent='Đã nạp '+(data.frames||[]).length+' khung; bỏ qua '+(data.skippedCount||0)+' mục không hợp lệ.';
+  }catch(error){main.textContent='Chưa tải được dữ liệu sprite.';status.textContent='Lỗi tải '+id+': '+error.message}
+ }
+ heroes.forEach(h=>{const o=document.createElement('option');o.value=h.id;o.textContent=h.name;select.appendChild(o)});
+ select.addEventListener('change',()=>load(select.value));
+ await load(select.value||'alchemist0');
 })();
 </script>
 </body></html>
