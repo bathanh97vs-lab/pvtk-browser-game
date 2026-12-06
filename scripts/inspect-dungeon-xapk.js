@@ -29,7 +29,7 @@ function parseCocoBinary(fileBytes){
   const n=nodeAt(offset),label=readCString(header.stringMemAddr+n.valueOffset),key=n.objectIndex>=0&&n.attributeIndex>=0?readCString(attributeAt(header.attribMemAddr+objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).nameOffset):(n.objectIndex<0&&n.attributeIndex<0&&n.childCount===1?label:null);
   let type,value;
   if(n.objectIndex>=0){
-   if(n.attributeIndex>=0){const t=attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).type;type=({N:0,F:1,T:2,O:3,A:4,S:5,V:6})[t];}
+   if(n.attributeIndex>=0){const t=attributeAt(header.attribMemAddr+objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).type;type=({N:0,F:1,T:2,O:3,A:4,S:5,V:6})[t];}
    else type=3;
   }else if(n.attributeIndex>=0){type=n.childCount;}else type=4;
   if(n.objectIndex<0&&n.attributeIndex<0&&n.childCount===1&&label){const child=decodeNode(header.nodeMemAddr+n.childOffset,depth+1);return {key:label,value:child.value};}
