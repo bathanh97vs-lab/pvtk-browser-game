@@ -12,6 +12,40 @@ const {extract:extractSprites}=require("./extract-alchemist-sprites");
 const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?\n/).filter(Boolean);
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
+function parseCocoBinary(fileBytes){
+ const header={fileDesc:fileBytes.toString("ascii",0,32).replace(/\\0.*$/s,""),version:fileBytes.toString("ascii",32,64).replace(/\\0.*$/s,""),dataSize:fileBytes.readUInt32LE(64),compressSize:fileBytes.readUInt32LE(68),objectCount:fileBytes.readUInt32LE(72),attribMemAddr:fileBytes.readUInt32LE(76),nodeMemAddr:fileBytes.readUInt32LE(80),stringMemAddr:fileBytes.readUInt32LE(84)};
+ if(header.fileDesc!=="CocosStudio-UI"||fileBytes.length<88)throw new Error("Invalid Coco binary header");
+ const packed=fileBytes.subarray(88,88+header.compressSize);
+ const data=header.compressSize?zlib.inflateSync(packed):Buffer.from(packed);
+ if(data.length!==header.dataSize)throw new Error("Coco payload size mismatch");
+ const readCString=(offset)=>{if(offset<0||offset>=data.length)return "";const end=data.indexOf(0,offset);return data.toString("utf8",offset,end<0?data.length:end);};
+ const objectAt=i=>{const p=i*12;if(p+12>data.length)throw new Error("Object descriptor out of bounds");return {attributeCount:data[p],nameOffset:data.readUInt32LE(p+4),attributeOffset:data.readUInt32LE(p+8)};};
+ const attributeAt=offset=>{if(offset<0||offset+8>data.length)throw new Error("Attribute descriptor out of bounds");return {type:String.fromCharCode(data[offset]),nameOffset:data.readUInt32LE(offset+4)};};
+ const nodeAt=offset=>{if(offset<0||offset+16>data.length)throw new Error("Node out of bounds");return {objectIndex:data.readInt16LE(offset),attributeIndex:data.readInt16LE(offset+2),childCount:data[offset+4],valueOffset:data.readUInt32LE(offset+8),childOffset:data.readUInt32LE(offset+12)};};
+ const typeNames=["null","false","true","object","array","string","number"];
+ const active=new Set();
+ function decodeNode(offset,depth=0){
+  if(depth>48)throw new Error("Coco tree exceeds depth limit");
+  const n=nodeAt(offset),key=n.objectIndex>=0&&n.attributeIndex>=0?readCString(attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).nameOffset):null;
+  let type,value;
+  if(n.objectIndex>=0){
+   if(n.attributeIndex>=0){const t=attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).type;type=({N:0,F:1,T:2,O:3,A:4,S:5,V:6})[t];}
+   else type=3;
+  }else if(n.attributeIndex>=0){type=n.childCount;}else type=4;
+  if(type===3||type===4){
+   const id=offset+":"+n.childOffset;if(active.has(id))throw new Error("Cyclic Coco node");active.add(id);
+   const result=type===3?{}:[];
+   for(let i=0;i<n.childCount;i++){const childOffset=header.nodeMemAddr+n.childOffset+i*16,child=decodeNode(childOffset,depth+1);if(type===3){const childKey=child.key||child.value?.__key||String(i);result[childKey]=child.value;}else result.push(child.value);}
+   active.delete(id);value=result;
+  }else{
+   const s=readCString(header.stringMemAddr+n.valueOffset);
+   if(type===0)value=null;else if(type===1)value=false;else if(type===2)value=true;else if(type===6)value=Number(s);else value=s;
+  }
+  return {key,value};
+ }
+ const root=decodeNode(header.nodeMemAddr);
+ return {header,payloadBytes:data.length,root:root.value};
+}
 function parsePKM(gzipBytes){
  const p=zlib.gunzipSync(gzipBytes);
  if(p.subarray(0,4).toString("ascii")!=="PKM ")throw new Error("Decompressed texture is not PKM");
@@ -73,6 +107,11 @@ async function main(){
   return {path:file,bytes:b.length,headerHex:b.subarray(0,128).toString("hex"),zlibSamples,printableTokenCount:unique.length,tokenSamples:unique.slice(0,24),animationCandidates:relevant};
  });
  const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
+ const csbDecodedSamples=[];
+ for(const file of csbFiles.slice(0,12)){
+  try{const parsed=parseCocoBinary(read(base,file));const root=parsed.root||{};csbDecodedSamples.push({path:file,header:parsed.header,payloadBytes:parsed.payloadBytes,rootKeys:Object.keys(root),contentScale:root.content_scale,configFiles:root.config_file_path,armatures:(root.armature_data||[]).map(a=>({name:a.name,version:a.version,bones:(a.bone_data||[]).map(b=>b.name)})),animations:(root.animation_data||[]).map(a=>({name:a.name,movements:(a.mov_data||[]).map(m=>({name:m.name,duration:m.duration,bones:(m.mov_bone_data||[]).map(b=>({name:b.name,frames:(b.frame_data||[]).length}))}))})),textures:(root.texture_data||[]).map(t=>t.name)});}
+  catch(error){csbDecodedSamples.push({path:file,error:error.message||String(error)});}
+ }
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
@@ -96,9 +135,9 @@ async function main(){
 
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbDecodedSamples,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
- console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));
+ console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));\n console.log("[xapk-inspect] CSB-DECODED-SAMPLES "+JSON.stringify(csbDecodedSamples));
  console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.slice(0,12)));
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
