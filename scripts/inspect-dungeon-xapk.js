@@ -64,7 +64,7 @@ async function main(){
   const wide=[...utf16.matchAll(/[A-Za-z][A-Za-z0-9_./-]{2,}/g)].map(m=>m[0]);
   const unique=[...new Set([...tokens,...wide])];
   const relevant=unique.filter(s=>/(idle|walk|run|attack|skill|hurt|hit|death|die|stand|move|atk|animation|anim|action|frame|loop|bone|timeline|alchemist|assassin|musketeer|monster|boss)/i.test(s)).slice(0,100);
-  return {path:file,bytes:b.length,printableTokenCount:unique.length,animationCandidates:relevant};
+  return {path:file,bytes:b.length,headerHex:b.subarray(0,32).toString("hex"),printableTokenCount:unique.length,tokenSamples:unique.slice(0,24),animationCandidates:relevant};
  });
  const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
@@ -93,7 +93,7 @@ async function main(){
  const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
  console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));
- console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.filter(x=>x.animationCandidates.length).slice(0,30)));
+ console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.slice(0,12)));
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
  console.log("[xapk-inspect] ADDITIONAL-HERO-SPRITES "+JSON.stringify(additionalHeroExtractions));
