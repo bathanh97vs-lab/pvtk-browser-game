@@ -140,6 +140,8 @@ async function main(){
   }catch(error){csbAnimationExports.push({path:file,error:error.message||String(error)});}
  }
  const csbExportSummary={fileCount:csbAnimationExports.length,parsedCount:csbAnimationExports.filter(x=>!x.error).length,failedCount:csbAnimationExports.filter(x=>x.error).length,armatures:csbAnimationExports.reduce((n,x)=>n+(x.bones?.length||0),0),animations:csbAnimationExports.reduce((n,x)=>n+(x.animations?.length||0),0),tracks:csbAnimationExports.reduce((n,x)=>n+(x.animations||[]).reduce((m,a)=>m+a.tracks.length,0),0),frames:csbAnimationExports.reduce((n,x)=>n+(x.animations||[]).reduce((m,a)=>m+a.tracks.reduce((k,t)=>k+t.frames.length,0),0),0)};
+  const csbFailedSamples=csbAnimationExports.filter(x=>x.error).slice(0,40);
+  console.log("[xapk-inspect] CSB-FAILED-SAMPLES "+JSON.stringify(csbFailedSamples));
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
