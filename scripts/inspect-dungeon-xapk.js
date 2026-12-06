@@ -21,6 +21,9 @@ function listZip(file) {
   return execFileSync("unzip", ["-Z1", file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
     .split(/\r?\n/).filter(Boolean);
 }
+function readZipEntry(file, entry) {
+  return execFileSync("unzip", ["-p", file, entry], { encoding: "utf8", maxBuffer: 24 * 1024 * 1024 });
+}
 function summarize(entries) {
   const ext = {};
   for (const name of entries) {
@@ -42,6 +45,19 @@ function countDirs(entries) {
   return Object.entries(counts).sort((a,b) => b[1]-a[1])
     .slice(0,120).map(([directory,count]) => ({directory,count}));
 }
+function shapeOf(value) {
+  if (Array.isArray(value)) {
+    const first = value.find(x => x && typeof x === "object");
+    return {type:"array",length:value.length,firstObjectKeys:first&&!Array.isArray(first)?Object.keys(first).slice(0,40):[]};
+  }
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value);
+    const arrays = {};
+    for (const key of keys) if (Array.isArray(value[key])) arrays[key] = value[key].length;
+    return {type:"object",keys:keys.slice(0,80),arrayCounts:arrays};
+  }
+  return {type:typeof value};
+}
 async function main() {
   console.log("[xapk-inspect] Downloading the uploaded XAPK from Dropbox...");
   const response = await fetch(url, { redirect: "follow" });
@@ -62,6 +78,8 @@ async function main() {
   }
 
   const apkReports = [];
+  let baseApk = null;
+  let baseEntries = [];
   for (const relative of apkNames) {
     const file = path.join(extracted, relative);
     if (!fs.existsSync(file)) continue;
@@ -74,7 +92,6 @@ async function main() {
       name: relative,
       bytes: fs.statSync(file).size,
       entryCount: entries.length,
-      manifestPresent: entries.includes("AndroidManifest.xml"),
       assetsCount: assets.length,
       libraries: libs,
       assetExtensions: summarize(assets),
@@ -82,6 +99,38 @@ async function main() {
       textFilePaths: textFiles.slice(0,500),
       gameplayCandidatePaths: candidates.slice(0,500)
     });
+    if (!/^config\./i.test(path.basename(relative))) { baseApk = file; baseEntries = entries; }
+  }
+
+  const dataSummaries = [];
+  const atlasSummaries = [];
+  const csbSamples = [];
+  if (baseApk) {
+    const jsonPaths = baseEntries.filter(x => /^assets\/data\/.*\.json$/i.test(x));
+    for (const entry of jsonPaths) {
+      try {
+        const raw = readZipEntry(baseApk, entry);
+        const parsed = JSON.parse(raw);
+        dataSummaries.push({path:entry,bytes:Buffer.byteLength(raw),...shapeOf(parsed)});
+      } catch (error) {
+        dataSummaries.push({path:entry,parseError:String(error.message||error)});
+      }
+    }
+    const plistPaths = baseEntries.filter(x => /\.plist$/i.test(x) && /(assets\/pack\/(map_|scene_|items|common)|assets\/anim\/(hero|monster|ui))/i.test(x));
+    for (const entry of plistPaths.slice(0,24)) {
+      try {
+        const raw = readZipEntry(baseApk, entry);
+        const keys = [...raw.matchAll(/<key>([^<]+)<\/key>/g)].map(m=>m[1]);
+        atlasSummaries.push({path:entry,bytes:Buffer.byteLength(raw),keyCount:keys.length,keySamples:keys.slice(0,24)});
+      } catch {}
+    }
+    const csbPaths = baseEntries.filter(x => /^assets\/res\/.*\.csb$/i.test(x));
+    for (const entry of csbPaths.slice(0,20)) {
+      try {
+        const data = execFileSync("unzip", ["-p", baseApk, entry], {maxBuffer:16*1024*1024});
+        csbSamples.push({path:entry,bytes:data.length,headerHex:data.subarray(0,24).toString("hex")});
+      } catch {}
+    }
   }
 
   const obbReports = [];
@@ -92,7 +141,6 @@ async function main() {
     try { entries = listZip(file); } catch {}
     obbReports.push({ name: relative, bytes: fs.statSync(file).size, zipReadable: entries.length > 0, entryCount: entries.length, samples: entries.slice(0,200), topExtensions: summarize(entries) });
   }
-
   let manifest = null;
   for (const relative of manifestNames) {
     const file = path.join(extracted, relative);
@@ -109,22 +157,19 @@ async function main() {
     outerEntryCount: outer.length,
     outerSamples: outer,
     apkFiles: apkReports,
+    dataSummaries,
+    atlasSummaries,
+    csbSamples,
     obbFiles: obbReports,
     xapkManifest: manifest,
-    note: "Inventory only. Original binary assets are not published by this inspection step."
+    note: "Metadata and format inventory only. Original binary assets are not published by this inspection step."
   };
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "source-inventory.json"), JSON.stringify(report, null, 2));
-  console.log("[xapk-inspect] REPORT " + JSON.stringify({
-    xapkBytes: report.xapkBytes,
-    xapkManifest: report.xapkManifest,
-    apkFiles: report.apkFiles.map(a => ({
-      name:a.name, bytes:a.bytes, entryCount:a.entryCount, assetsCount:a.assetsCount,
-      libraries:a.libraries, assetExtensions:a.assetExtensions,
-      assetDirectories:a.assetDirectories, textFilePaths:a.textFilePaths,
-      gameplayCandidatePaths:a.gameplayCandidatePaths
-    })),
-    obbFiles: report.obbFiles
+  console.log("[xapk-inspect] ANALYSIS " + JSON.stringify({
+    package: manifest && manifest.package_name,
+    version: manifest && manifest.version_name,
+    dataSummaries, atlasSummaries, csbSamples
   }));
   console.log("[xapk-inspect] Wrote source-inventory.json; APKs=" + apkReports.length + ", OBBs=" + obbReports.length);
 }
