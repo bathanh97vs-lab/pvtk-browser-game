@@ -45,14 +45,23 @@ async function main(){
  for(const n of [...apks,...obbs,...manifests])execFileSync("unzip",["-oq",xapk,n,"-d",parts],{stdio:"ignore"});
  let base=null,arm=null;const apkReports=[];
  for(const n of apks){const f=path.join(parts,n);if(!fs.existsSync(f))continue;const es=list(f),assets=es.filter(x=>x.startsWith("assets/")),libs=es.filter(x=>/^lib\//.test(x));apkReports.push({name:n,bytes:fs.statSync(f).size,entryCount:es.length,assetsCount:assets.length,libraries:libs,extensions:extCount(assets)});if(!/^config\./i.test(path.basename(n)))base=f;if(/config\.arm64_v8a\.apk$/i.test(n))arm=f;}
+ const heroAssetFiles=base?list(base).filter(n=>n.startsWith("assets/anim/hero/")):[];
+ const heroDirs=[...new Set(heroAssetFiles.map(n=>n.split("/").slice(0,4).join("/")))].sort();
+ const heroAtlasInventory=heroDirs.map(dir=>{
+  const files=heroAssetFiles.filter(n=>n.startsWith(dir+"/"));
+  const plists=files.filter(n=>n.endsWith(".plist"));
+  const textures=files.filter(n=>/\.pvr\.ccz$/i.test(n));
+  const atlasBases=[...new Set([...plists.map(n=>n.slice(0,-6)),...textures.map(n=>n.replace(/@alpha\.pvr\.ccz$/i,"").replace(/\.pvr\.ccz$/i,""))])];
+  return {directory:dir,plistCount:plists.length,textureCount:textures.length,atlases:atlasBases.map(b=>({base:b,plist:files.includes(b+".plist"),color:files.includes(b+".pvr.ccz"),alpha:files.includes(b+"@alpha.pvr.ccz")}))};
+ });
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ const report={heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
- console.log("[xapk-inspect] SPRITES-EXTRACTED "+JSON.stringify({texturePreview,spriteExtraction,encryptedJsonCount:encrypted.length,apkCount:apks.length,obbCount:obbs.length}));
+ console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));\n console.log("[xapk-inspect] SPRITES-EXTRACTED "+JSON.stringify({texturePreview,spriteExtraction,encryptedJsonCount:encrypted.length,apkCount:apks.length,obbCount:obbs.length}));
  console.log("[xapk-inspect] Inventory written.");
 }
 main().catch(e=>{console.error("[xapk-inspect] "+(e.message||String(e)));process.exit(1);}).finally(()=>{try{fs.rmSync(work,{recursive:true,force:true});}catch{}});
