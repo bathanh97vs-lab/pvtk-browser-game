@@ -62,8 +62,7 @@ function shapeOf(value) {
   return {type:typeof value};
 }
 function printableStrings(buffer) {
-  const raw = buffer.toString("latin1");
-  return raw.match(/[\x20-\x7e]{4,}/g) || [];
+  return buffer.toString("latin1").match(/[\x20-\x7e]{4,}/g) || [];
 }
 async function main() {
   console.log("[xapk-inspect] Downloading the uploaded XAPK from Dropbox...");
@@ -109,7 +108,7 @@ async function main() {
   const dataSummaries = [];
   const atlasSummaries = [];
   const csbSamples = [];
-  const encryptionProbe = { encryptedDataFiles:[], keyFiles:[], nativeMatches:[] };
+  const encryptionProbe = { encryptedDataFiles:[], keyFiles:[], nativeMatches:[], nativeSymbols:[], disassembly:[] };
   if (baseApk) {
     const jsonPaths = baseEntries.filter(x => /^assets\/data\/.*\.json$/i.test(x));
     for (const entry of jsonPaths) {
@@ -155,6 +154,19 @@ async function main() {
       const lib = readZipBuffer(armApk, libPath);
       const strings = printableStrings(lib);
       encryptionProbe.nativeMatches = strings.filter(s => /(xxtea|encrypt|decrypt|dirty\.key|setkey|set_key)/i.test(s)).slice(0,100);
+      const libFile = path.join(workDir, "libcocos2dcpp.so");
+      fs.writeFileSync(libFile, lib);
+      try {
+        const symbols = execFileSync("readelf", ["-Ws", libFile], {encoding:"utf8",maxBuffer:16*1024*1024});
+        encryptionProbe.nativeSymbols = symbols.split(/\r?\n/).filter(s => /(decryptData|xxtea_decrypt|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey|s_uEncryptionKey)/i.test(s)).slice(0,80);
+      } catch (e) { encryptionProbe.nativeSymbols = ["readelf unavailable: " + String(e.message||e)]; }
+      for (const sym of ["_Z11decryptDataPN7cocos2d4DataE","_Z13xxtea_decryptPhjS_jPj","_ZN14NetworkManager17decryptDynamicKeyENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"]) {
+        try {
+          const dis = execFileSync("objdump", ["-d","-C","--disassemble="+sym,libFile], {encoding:"utf8",maxBuffer:2*1024*1024});
+          encryptionProbe.disassembly.push(dis.split(/\r?\n/).filter(s => /<|^[0-9a-f]+:/.test(s)).slice(0,100));
+        } catch (e) { encryptionProbe.disassembly.push(["objdump unavailable or symbol absent: " + String(e.message||e)]); }
+      }
+      encryptionProbe.keyLikeStrings = strings.filter(s => s.length>=16 && s.length<=64 && /^[A-Za-z0-9_+/=-]+$/.test(s) && !/^_Z/.test(s)).slice(0,100);
     } catch (error) {
       encryptionProbe.nativeMatches = ["Native library inspection failed: " + String(error.message||error)];
     }
@@ -184,10 +196,7 @@ async function main() {
   };
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "source-inventory.json"), JSON.stringify(report, null, 2));
-  console.log("[xapk-inspect] ANALYSIS " + JSON.stringify({
-    package:manifest&&manifest.package_name,version:manifest&&manifest.version_name,
-    dataSummaries,atlasSummaries,csbSamples,encryptionProbe
-  }));
+  console.log("[xapk-inspect] CRYPTO " + JSON.stringify(encryptionProbe));
   console.log("[xapk-inspect] Wrote source-inventory.json; APKs=" + apkReports.length + ", OBBs=" + obbReports.length);
 }
 main().catch(error => {
