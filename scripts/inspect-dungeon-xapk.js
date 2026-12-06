@@ -54,7 +54,7 @@ async function main(){
   const atlasBases=[...new Set([...plists.map(n=>n.slice(0,-6)),...textures.map(n=>n.replace(/@alpha\.pvr\.ccz$/i,"").replace(/\.pvr\.ccz$/i,""))])];
   return {directory:dir,plistCount:plists.length,textureCount:textures.length,atlases:atlasBases.map(b=>({base:b,plist:files.includes(b+".plist"),color:files.includes(b+".pvr.ccz"),alpha:files.includes(b+"@alpha.pvr.ccz")}))};
  });
- const animationAssetInventory=base?list(base).filter(n=>n.startsWith("assets/anim/")).map(n=>({path:n,extension:(n.match(/\\.([^.]+)$/)||[])[1]||"[none]"})):[];
+ const animationAssetInventory=base?list(base).filter(n=>n.startsWith("assets/anim/")).map(n=>({path:n,extension:(n.match(/\.([^.]+)$/)||[])[1]||"[none]"})):[];
  const animationExtensionCounts={};for(const item of animationAssetInventory){animationExtensionCounts[item.extension]=(animationExtensionCounts[item.extension]||0)+1;}
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
