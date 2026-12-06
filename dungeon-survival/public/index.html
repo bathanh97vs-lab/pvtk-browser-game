@@ -231,9 +231,27 @@ draw();
  try{
   const r=await fetch('/csb-animations.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json();
   const files=(data.files||[]).filter(x=>x.animations?.length);
-  files.forEach(f=>{const o=document.createElement('option');o.value=f.path;o.textContent=f.path.replace('assets/anim/','');fileSel.appendChild(o)});
   if(!files.length)throw new Error('Không có chuyển động trong dữ liệu xuất');
-  status.textContent='Đã nạp '+files.length+' tệp CSB có chuyển động · '+data.summary.frames+' frame.';
+  const groups=[
+   {key:'hero',label:'NHÂN VẬT'},
+   {key:'monster',label:'QUÁI VẬT'},
+   {key:'buff',label:'HIỆU ỨNG / BUFF'},
+   {key:'other',label:'KHÁC'}
+  ];
+  for(const group of groups){
+   const members=files.filter(f=>{
+    const p=String(f.path||'').toLowerCase();
+    if(group.key==='other')return !['hero','monster','buff'].some(k=>p.includes('/'+k+'/'));
+    return p.includes('/'+group.key+'/');
+   });
+   if(!members.length)continue;
+   const optgroup=document.createElement('optgroup');optgroup.label=group.label;
+   members.forEach(f=>{const o=document.createElement('option');o.value=f.path;o.textContent=f.path.replace('assets/anim/','');optgroup.appendChild(o)});
+   fileSel.appendChild(optgroup);
+  }
+  const firstHero=files.find(f=>String(f.path).toLowerCase().includes('/hero/'));
+  if(firstHero)fileSel.value=firstHero.path;
+  status.textContent='Đã nạp '+files.length+' tệp CSB có chuyển động · '+data.summary.frames+' frame. Ưu tiên chọn thử nhân vật.';
   await loadMoves();
  }catch(e){stage.textContent='Chưa tải được dữ liệu CSB.';status.textContent='Lỗi: '+e.message}
 })();
