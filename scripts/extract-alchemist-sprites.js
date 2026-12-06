@@ -2,11 +2,11 @@ const fs=require("node:fs"),path=require("node:path");
 const sharp=require("sharp"),plist=require("plist");
 const {execFileSync}=require("node:child_process");
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
-function nums(v){const a=String(v||"").match(/-?\\d+(?:\\.\\d+)?/g);return a?a.map(Number):[];}
+function nums(v){const a=String(v||"").match(/[0-9.-]+/g);return a?a.map(Number):[];}
 async function extract(baseApk,publicDir){
- const names=execFileSync("unzip",["-Z1",baseApk],{encoding:"utf8"}).split(/\\r?\\n/);
- const plistPath=names.find(n=>/^assets\\/anim\\/hero\\/alchemist\\/alchemist0\\.plist$/i.test(n)) ||
-   names.find(n=>/^assets\\/anim\\/hero\\/alchemist\\/.*\\.plist$/i.test(n));
+ const names=execFileSync("unzip",["-Z1",baseApk],{encoding:"utf8"}).split(String.fromCharCode(10));
+ const plistPath=names.find(n=>n==="assets/anim/hero/alchemist/alchemist0.plist") ||
+   names.find(n=>n.startsWith("assets/anim/hero/alchemist/")&&n.endsWith(".plist"));
  if(!plistPath)throw new Error("Alchemist atlas plist was not found in the base APK");
  const parsed=plist.parse(read(baseApk,plistPath).toString("utf8"));
  const frames=parsed.frames||parsed.Frames;
