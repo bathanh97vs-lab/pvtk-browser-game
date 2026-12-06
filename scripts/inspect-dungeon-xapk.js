@@ -170,9 +170,9 @@ async function main(){
   const plistRef=item.atlas?.plist||null;
   if(!plistRef)continue;
   const plistName=path.posix.basename(plistRef);
-  const atlasKey=plistName.replace(/\\.plist$/i,"");
+  const atlasKey=plistName.toLowerCase().endsWith(".plist")?plistName.slice(0,-6):plistName;
   const folder=path.posix.dirname(item.path);
-  const atlasBase=plistRef.includes("/")?plistRef.replace(/\\.plist$/i,""):path.posix.join(folder,atlasKey);
+  const atlasBase=plistRef.includes("/")?(plistRef.toLowerCase().endsWith(".plist")?plistRef.slice(0,-6):plistRef):path.posix.join(folder,atlasKey);
   if(seenBuffAtlases.has(atlasBase))continue;
   seenBuffAtlases.add(atlasBase);
   const plistPath=archiveNames.has(atlasBase+".plist")?atlasBase+".plist":null;
