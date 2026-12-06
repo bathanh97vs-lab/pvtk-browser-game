@@ -270,7 +270,7 @@ draw();
   const centerX=(bounds.minX+bounds.maxX)/2,centerY=(bounds.minY+bounds.maxY)/2;
   const boxW=Math.max(1,bounds.maxX-bounds.minX),boxH=Math.max(1,bounds.maxY-bounds.minY);
   const renderScale=Math.min(0.55,(stage.clientWidth-32)/boxW,(stage.clientHeight-58)/boxH);
-  poseItems.forEach(({track,img,sprite,bone,skin,layer,pose,cx,cy,key})=>{
+  poseItems.forEach(({track,img,sprite,bone,skin,layer,cx,cy})=>{
    const key=keyAt(track);if(!key)return;
    const pose=worldPose({track,bone});
    const sx=pose.sx*Number(skin.cX||1)*renderScale,sy=pose.sy*Number(skin.cY||1)*renderScale;
