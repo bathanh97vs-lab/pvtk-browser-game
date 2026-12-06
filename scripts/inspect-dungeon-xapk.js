@@ -56,6 +56,17 @@ async function main(){
  });
  const animationAssetInventory=base?list(base).filter(n=>n.startsWith("assets/anim/")).map(n=>({path:n,extension:(n.match(/\.([^.]+)$/)||[])[1]||"[none]"})):[];
  const animationExtensionCounts={};for(const item of animationAssetInventory){animationExtensionCounts[item.extension]=(animationExtensionCounts[item.extension]||0)+1;}
+ // Cocos Studio CSB binaries: extract printable identifiers and animation-like labels for analysis.
+ const csbFiles=animationAssetInventory.filter(x=>x.extension==="csb").map(x=>x.path);
+ const csbAnimationInventory=csbFiles.map(file=>{
+  const b=read(base,file),ascii=b.toString("latin1"),utf16=b.toString("utf16le");
+  const tokens=[...ascii.matchAll(/[A-Za-z][A-Za-z0-9_./-]{2,}/g)].map(m=>m[0]);
+  const wide=[...utf16.matchAll(/[A-Za-z][A-Za-z0-9_./-]{2,}/g)].map(m=>m[0]);
+  const unique=[...new Set([...tokens,...wide])];
+  const relevant=unique.filter(s=>/(idle|walk|run|attack|skill|hurt|hit|death|die|stand|move|atk|animation|anim|action|frame|loop|bone|timeline|alchemist|assassin|musketeer|monster|boss)/i.test(s)).slice(0,100);
+  return {path:file,bytes:b.length,printableTokenCount:unique.length,animationCandidates:relevant};
+ });
+ const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
@@ -79,9 +90,9 @@ async function main(){
 
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ const report={additionalHeroExtractions,animationAssetInventory,animationExtensionCounts,csbAnimationInventory,csbStringSummary,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
- console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
+ console.log("[xapk-inspect] CSB-STRING-SUMMARY "+JSON.stringify(csbStringSummary));\n console.log("[xapk-inspect] CSB-ANIMATION-SAMPLES "+JSON.stringify(csbAnimationInventory.filter(x=>x.animationCandidates.length).slice(0,30)));\n console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
  console.log("[xapk-inspect] ANIMATION-ASSET-INVENTORY "+JSON.stringify({counts:animationExtensionCounts,files:animationAssetInventory}));
  console.log("[xapk-inspect] ADDITIONAL-HERO-SPRITES "+JSON.stringify(additionalHeroExtractions));
  console.log("[xapk-inspect] SPRITES-EXTRACTED "+JSON.stringify({texturePreview,spriteExtraction,encryptedJsonCount:encrypted.length,apkCount:apks.length,obbCount:obbs.length}));
