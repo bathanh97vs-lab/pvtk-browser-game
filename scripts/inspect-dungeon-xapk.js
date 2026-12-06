@@ -64,7 +64,7 @@ async function main(){
   const wide=[...utf16.matchAll(/[A-Za-z][A-Za-z0-9_./-]{2,}/g)].map(m=>m[0]);
   const unique=[...new Set([...tokens,...wide])];
   const relevant=unique.filter(s=>/(idle|walk|run|attack|skill|hurt|hit|death|die|stand|move|atk|animation|anim|action|frame|loop|bone|timeline|alchemist|assassin|musketeer|monster|boss)/i.test(s)).slice(0,100);
-  return {path:file,bytes:b.length,headerHex:b.subarray(0,32).toString("hex"),printableTokenCount:unique.length,tokenSamples:unique.slice(0,24),animationCandidates:relevant};
+  return {path:file,bytes:b.length,headerHex:b.subarray(0,128).toString("hex"),printableTokenCount:unique.length,tokenSamples:unique.slice(0,24),animationCandidates:relevant};
  });
  const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
