@@ -133,7 +133,8 @@ async function main(){
     return {name:move?.name||null,duration:move?.dr??null,loop:move?.lp??false,tweenDuration:move?.drTW??0,tracks};
    });
    const texture=root.texture_data||{};
-   const entry={path:file,armatureName:arm?.name||null,atlas:{name:texture.name||null,plist:texture.plistFile||root.config_file_path||null,png:root.config_png_path||null,width:texture.width??null,height:texture.height??null},bones:bones.map(summarizeBone),animations:exportedMoves};
+   const plistRef=texture.plistFile||root.config_file_path||null;
+   const entry={path:file,armatureName:arm?.name||null,atlas:{name:texture.name|| (plistRef?path.posix.basename(plistRef).replace(/\\.plist$/i,""):null),plist:plistRef,png:root.config_png_path||null,width:texture.width??null,height:texture.height??null},bones:bones.map(summarizeBone),animations:exportedMoves};
    csbAnimationExports.push(entry);
    if(csbDecodedSamples.length<1)csbDecodedSamples.push({path:file,header:parsed.header,rootKeys:Object.keys(root),boneCount:bones.length,bones:bones.slice(0,2).map(summarizeBone),movementCount:moves.length,animations:exportedMoves.map(m=>({...m,tracks:m.tracks.map(t=>({...t,frames:t.frames.slice(0,5)}))})),contentScale:root.content_scale,configFiles:root.config_file_path,debug:parsed.debug});
   }catch(error){csbAnimationExports.push({path:file,error:error.message||String(error)});}
