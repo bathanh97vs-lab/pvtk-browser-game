@@ -46,7 +46,7 @@ function parseCocoBinary(fileBytes){
  const rootNode=nodeAt(header.nodeMemAddr);
  const objectDebug=Array.from({length:Math.min(header.objectCount,4)},(_,i)=>{const o=objectAt(i);return {i,...o,attrs:Array.from({length:Math.min(o.attributeCount,8)},(_,j)=>attributeAt(header.attribMemAddr+o.attributeOffset+j*8))};});
  const root=decodeNode(header.nodeMemAddr);
- return {header,payloadBytes:data.length,root:root.value,debug:{rootNode,objectDebug}};
+ return {header,payloadBytes:data.length,root:root.value,debug:{rootNode,objectDebug,rootChildren:Array.from({length:rootNode.childCount},(_,i)=>{const off=header.nodeMemAddr+rootNode.childOffset+i*16;return {off,hex:data.subarray(off,off+16).toString("hex"),node:nodeAt(off)};})}};
 }
 function parsePKM(gzipBytes){
  const p=zlib.gunzipSync(gzipBytes);
