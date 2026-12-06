@@ -12,7 +12,6 @@ if (!url) {
   console.log("[xapk-inspect] DUNGEON_XAPK_URL is not set; skipping source inspection.");
   process.exit(0);
 }
-
 const root = path.resolve(__dirname, "..");
 const outDir = path.join(root, "dungeon-survival", "public");
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "dungeon-xapk-"));
@@ -30,8 +29,18 @@ function summarize(entries) {
     const key = match ? match[1].toLowerCase() : "[no extension]";
     ext[key] = (ext[key] || 0) + 1;
   }
-  return Object.entries(ext).sort((a,b) => b[1]-a[1]).slice(0,40)
+  return Object.entries(ext).sort((a,b) => b[1]-a[1]).slice(0,50)
     .map(([extension,count]) => ({ extension, count }));
+}
+function countDirs(entries) {
+  const counts = {};
+  for (const name of entries) {
+    const parts = name.split("/");
+    const key = parts.slice(0, Math.min(3, parts.length - 1)).join("/");
+    if (key) counts[key] = (counts[key] || 0) + 1;
+  }
+  return Object.entries(counts).sort((a,b) => b[1]-a[1])
+    .slice(0,120).map(([directory,count]) => ({directory,count}));
 }
 async function main() {
   console.log("[xapk-inspect] Downloading the uploaded XAPK from Dropbox...");
@@ -57,7 +66,9 @@ async function main() {
     const file = path.join(extracted, relative);
     if (!fs.existsSync(file)) continue;
     const entries = listZip(file);
-    const assets = entries.filter(x => /^(assets|res)\//.test(x));
+    const assets = entries.filter(x => x.startsWith("assets/"));
+    const textFiles = assets.filter(x => /\.(json|xml|plist|lua|txt|properties|ini|csv|db|sqlite|cfg|config|js)$/i.test(x));
+    const candidates = assets.filter(x => /(map|role|hero|player|monster|enemy|skill|item|equip|scene|battle|ui|login|config|game|world|stage|level|loading|atlas)/i.test(x));
     const libs = entries.filter(x => /^lib\//.test(x));
     apkReports.push({
       name: relative,
@@ -65,9 +76,11 @@ async function main() {
       entryCount: entries.length,
       manifestPresent: entries.includes("AndroidManifest.xml"),
       assetsCount: assets.length,
-      libraries: libs.slice(0,100),
-      assetSamples: assets.slice(0,180),
-      topExtensions: summarize(entries)
+      libraries: libs,
+      assetExtensions: summarize(assets),
+      assetDirectories: countDirs(assets),
+      textFilePaths: textFiles.slice(0,500),
+      gameplayCandidatePaths: candidates.slice(0,500)
     });
   }
 
@@ -77,14 +90,7 @@ async function main() {
     if (!fs.existsSync(file)) continue;
     let entries = [];
     try { entries = listZip(file); } catch {}
-    obbReports.push({
-      name: relative,
-      bytes: fs.statSync(file).size,
-      zipReadable: entries.length > 0,
-      entryCount: entries.length,
-      samples: entries.slice(0,200),
-      topExtensions: summarize(entries)
-    });
+    obbReports.push({ name: relative, bytes: fs.statSync(file).size, zipReadable: entries.length > 0, entryCount: entries.length, samples: entries.slice(0,200), topExtensions: summarize(entries) });
   }
 
   let manifest = null;
@@ -101,7 +107,7 @@ async function main() {
     xapkBytes: bytes.length,
     archiveIntegrity: "ok",
     outerEntryCount: outer.length,
-    outerSamples: outer.slice(0,200),
+    outerSamples: outer,
     apkFiles: apkReports,
     obbFiles: obbReports,
     xapkManifest: manifest,
@@ -111,10 +117,13 @@ async function main() {
   fs.writeFileSync(path.join(outDir, "source-inventory.json"), JSON.stringify(report, null, 2));
   console.log("[xapk-inspect] REPORT " + JSON.stringify({
     xapkBytes: report.xapkBytes,
-    outerEntries: report.outerEntryCount,
-    outerSamples: report.outerSamples,
     xapkManifest: report.xapkManifest,
-    apkFiles: report.apkFiles,
+    apkFiles: report.apkFiles.map(a => ({
+      name:a.name, bytes:a.bytes, entryCount:a.entryCount, assetsCount:a.assetsCount,
+      libraries:a.libraries, assetExtensions:a.assetExtensions,
+      assetDirectories:a.assetDirectories, textFilePaths:a.textFilePaths,
+      gameplayCandidatePaths:a.gameplayCandidatePaths
+    })),
     obbFiles: report.obbFiles
   }));
   console.log("[xapk-inspect] Wrote source-inventory.json; APKs=" + apkReports.length + ", OBBs=" + obbReports.length);
