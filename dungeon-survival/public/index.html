@@ -14,6 +14,19 @@
 .controls{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:5px;justify-content:center;margin:12px auto 0}.controls button,.action{border:1px solid #59677a;background:#293647;color:#fff;border-radius:9px;font-weight:700;font-size:17px;touch-action:manipulation}.controls button:active,.action:active{transform:scale(.96);background:#465a72}.controls .up{grid-column:2}.controls .left{grid-column:1;grid-row:2}.controls .down{grid-column:2;grid-row:2}.controls .right{grid-column:3;grid-row:2}
 h2{font-size:15px;margin:0 0 12px;color:#f0d49b}.hero{display:flex;gap:10px;align-items:center;margin-bottom:12px}.avatar{width:48px;height:48px;border-radius:12px;background:#35465a;display:grid;place-items:center;font-size:27px}.hero b{display:block}.hero small{color:var(--muted)}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.action{font-size:12px;padding:11px 8px}.action.primary{background:#654c27;border-color:#a78346}.log{margin-top:12px;background:#101720;border:1px solid #303d4d;border-radius:10px;padding:10px;min-height:120px;max-height:190px;overflow:auto;color:#bdc8d6;font-size:12px}.log div{padding:3px 0;border-bottom:1px solid #ffffff0a}.foot{margin-top:12px;color:#8391a4;font-size:10px;text-align:center}
 @media(max-width:680px){.layout{grid-template-columns:1fr}.wrap{padding:12px 10px 24px}.panel{padding:11px}.log{max-height:130px}.dungeon{gap:2px}.tile{border-radius:3px}}
+
+.asset-lab{margin-top:14px;background:linear-gradient(160deg,#202a38,#171e29);border:1px solid var(--line);border-radius:14px;padding:14px}
+.asset-lab p{color:var(--muted);font-size:12px;line-height:1.5}
+.asset-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.8fr);gap:12px;align-items:start}
+.asset-main{background:#0b1017;border:1px solid #354153;border-radius:10px;min-height:220px;display:grid;place-items:center;padding:10px}
+.asset-main img{max-width:100%;max-height:360px;object-fit:contain;image-rendering:auto}
+.asset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:360px;overflow:auto}
+.asset-grid button{background:#111923;border:1px solid #354153;border-radius:8px;padding:5px;color:#dce5ef;min-width:0}
+.asset-grid button.selected{border-color:var(--gold);background:#392f20}
+.asset-grid img{width:100%;height:76px;object-fit:contain}
+.asset-grid small{display:block;font-size:10px;overflow-wrap:anywhere}
+.asset-status{font-size:11px;color:var(--muted);margin-top:8px}
+@media(max-width:680px){.asset-view{grid-template-columns:1fr}.asset-main{min-height:180px}.asset-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-height:280px}}
 </style>
 </head>
 <body><main class="wrap">
@@ -31,6 +44,15 @@ h2{font-size:15px;margin:0 0 12px;color:#f0d49b}.hero{display:flex;gap:10px;alig
 <div class="actions"><button class="action primary" id="attack">⚔ Tấn công</button><button class="action" id="potion">🧪 Bình máu</button><button class="action" id="restart">↻ Chơi lại</button><button class="action" id="next">⬇ Tầng tiếp</button></div>
 <h2 style="margin-top:18px">NHẬT KÝ HÀNH TRÌNH</h2><div class="log" id="log" aria-live="polite"><div>Bạn bước vào tàn tích cổ...</div><div>Hãy khám phá bản đồ và cẩn thận quái vật!</div></div>
 </aside></div>
+
+<section class="asset-lab">
+<h2>PHÒNG KIỂM TRA TÀI NGUYÊN GỐC · ALCHEMIST</h2>
+<p>Ảnh atlas đã giải mã và các khung sprite được tách tự động từ APK. Chọn một khung để phóng to. Đây là bước kiểm tra đồ họa; chưa phải hoạt ảnh nhân vật hoàn chỉnh.</p>
+<div class="asset-view">
+<div><div class="asset-main" id="assetMain"><span>Đang tải atlas...</span></div><div class="asset-status" id="assetStatus">Đang đọc danh sách sprite...</div></div>
+<div class="asset-grid" id="assetGrid" aria-label="Các khung sprite Alchemist"></div>
+</div>
+</section>
 </main>
 <script>
 const W=9,H=7;
@@ -75,4 +97,26 @@ $('attack').onclick=attack;$('restart').onclick=reset;$('next').onclick=next;$('
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();const m={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};if(m[k]){e.preventDefault();move(...m[k])}if(k===' '||k==='enter'){e.preventDefault();attack()}});
 fetch('/api/health').then(r=>r.json()).then(d=>{if(d.status==='ok')log('Cloud server đã kết nối.');}).catch(()=>log('Không lấy được trạng thái server.'));
 draw();
-</script></body></html>
+</script>
+<script>
+(async function loadAlchemistAssets(){
+ const main=document.getElementById('assetMain'),grid=document.getElementById('assetGrid'),status=document.getElementById('assetStatus');
+ if(!main||!grid||!status)return;
+ function show(src,label,button){
+  main.innerHTML='';const img=document.createElement('img');img.src=src;img.alt=label;img.onerror=()=>{main.textContent='Không tải được ảnh: '+src};main.appendChild(img);
+  grid.querySelectorAll('button').forEach(b=>b.classList.remove('selected'));if(button)button.classList.add('selected');
+  status.textContent=label;
+ }
+ try{
+  const response=await fetch('/alchemist-sprites.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  show(data.atlas||'/previews/alchemist0.png','Atlas gốc · '+data.atlasWidth+' × '+data.atlasHeight,null);
+  for(const frame of data.frames||[]){
+   const b=document.createElement('button');const img=document.createElement('img');img.loading='lazy';img.src=frame.file;img.alt=frame.name;
+   const caption=document.createElement('small');caption.textContent=frame.name;b.append(img,caption);b.addEventListener('click',()=>show(frame.file,frame.name+' · '+frame.width+' × '+frame.height,b));grid.appendChild(b);
+  }
+  status.textContent='Đã nạp '+(data.frames||[]).length+' khung; bỏ qua '+(data.skippedCount||0)+' mục không hợp lệ. Nhấn thumbnail để xem từng ảnh.';
+ }catch(error){main.textContent='Chưa tải được dữ liệu sprite.';status.textContent='Lỗi: '+error.message}
+})();
+</script>
+</body></html>
