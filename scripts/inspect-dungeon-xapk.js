@@ -125,10 +125,15 @@ async function main(){
    const parsed=parseCocoBinary(read(base,file)),root=parsed.root||{},arm=root.armature_data||{},anim=root.animation_data||{};
    const bones=asArray(arm.bone_data),moves=asArray(anim.mov_data);
    const exportedMoves=moves.map(move=>{
-    const tracks=asArray(move?.mov_bone_data).map(track=>({boneName:track?.name||null,delay:track?.dl??0,frames:asArray(track?.frame_data).map(frame=>({frameIndex:frame?.fi??0,x:frame?.x??0,y:frame?.y??0,z:frame?.z??0,scaleX:frame?.cX??1,scaleY:frame?.cY??1,skewX:frame?.kX??0,skewY:frame?.kY??0,tweenType:frame?.twE??0,tweenFrame:frame?.tweenFrame??0,displaySource:frame?.bd_src??null,displayTarget:frame?.bd_dst??null}))}));
+    const tracks=asArray(move?.mov_bone_data).map(track=>{
+     const bone=bones.find(item=>item?.name===track?.name);
+     const displays=asArray(bone?.display_data).map(d=>d?.name).filter(Boolean);
+     return {boneName:track?.name||null,delay:track?.dl??0,displayNames:displays,frames:asArray(track?.frame_data).map(frame=>({frameIndex:frame?.fi??0,x:frame?.x??0,y:frame?.y??0,z:frame?.z??0,scaleX:frame?.cX??1,scaleY:frame?.cY??1,skewX:frame?.kX??0,skewY:frame?.kY??0,tweenType:frame?.twE??0,tweenFrame:frame?.tweenFrame??0,displaySource:frame?.bd_src??null,displayTarget:frame?.bd_dst??null,displayName:displays[0]||null}))};
+    });
     return {name:move?.name||null,duration:move?.dr??null,loop:move?.lp??false,tweenDuration:move?.drTW??0,tracks};
    });
-   const entry={path:file,armatureName:arm?.name||null,bones:bones.map(summarizeBone),animations:exportedMoves};
+   const texture=root.texture_data||{};
+   const entry={path:file,armatureName:arm?.name||null,atlas:{name:texture.name||null,plist:texture.plistFile||root.config_file_path||null,png:root.config_png_path||null,width:texture.width??null,height:texture.height??null},bones:bones.map(summarizeBone),animations:exportedMoves};
    csbAnimationExports.push(entry);
    if(csbDecodedSamples.length<1)csbDecodedSamples.push({path:file,header:parsed.header,rootKeys:Object.keys(root),boneCount:bones.length,bones:bones.slice(0,2).map(summarizeBone),movementCount:moves.length,animations:exportedMoves.map(m=>({...m,tracks:m.tracks.map(t=>({...t,frames:t.frames.slice(0,5)}))})),contentScale:root.content_scale,configFiles:root.config_file_path,debug:parsed.debug});
   }catch(error){csbAnimationExports.push({path:file,error:error.message||String(error)});}
