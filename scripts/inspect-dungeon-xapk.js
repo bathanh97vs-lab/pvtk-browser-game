@@ -32,6 +32,7 @@ function parseCocoBinary(fileBytes){
    if(n.attributeIndex>=0){const t=attributeAt(objectAt(n.objectIndex).attributeOffset+n.attributeIndex*8).type;type=({N:0,F:1,T:2,O:3,A:4,S:5,V:6})[t];}
    else type=3;
   }else if(n.attributeIndex>=0){type=n.childCount;}else type=4;
+  if(n.objectIndex<0&&n.attributeIndex<0&&n.childCount===1&&label){const child=decodeNode(header.nodeMemAddr+n.childOffset,depth+1);return {key:label,value:child.value};}
   if(type===3||type===4){
    const id=offset+":"+n.childOffset;if(active.has(id))throw new Error("Cyclic Coco node");active.add(id);
    const result=type===3?{}:[];
