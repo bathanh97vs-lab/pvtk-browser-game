@@ -212,7 +212,11 @@ draw();
   currentTracks=layerRecords;frameAt=0;
   const maxFrames=Math.max(Number(m.duration)||0,...tracks.map(t=>arr(t.frames).reduce((n,k)=>Math.max(n,(Number(k.frameIndex)||0)+1),0)));
   timeline.max=Math.max(0,maxFrames-1);timeline.value=0;
-  const lines=['Tệp: '+f.path,'Armature: '+(f.armatureName||'—'),'Atlas: '+(atlas.plist||atlas.name||'—'),'Chuyển động: '+m.name,'Thời lượng khai báo: '+m.duration+' frame','Số track: '+tracks.length,...layerRecords.map(x=>'Bone '+(x.track.boneName||'—')+': '+(x.display||'không có ảnh')+(x.sprite?' ✓':' · chưa ghép sprite'))];
+  const lines=['Tệp: '+f.path,'Armature: '+(f.armatureName||'—'),'Atlas: '+(atlas.plist||atlas.name||'—'),'Chuyển động: '+m.name,'Thời lượng khai báo: '+m.duration+' frame','Số track: '+tracks.length,...layerRecords.map(x=>{
+   const b=x.bone||{},sk=x.skin||{},sp=x.sprite||{};
+   const fmt=v=>Array.isArray(v)?v.join(','):typeof v==='object'&&v!==null?JSON.stringify(v):String(v??'—');
+   return 'Bone '+(x.track.boneName||'—')+': '+(x.display||'không có ảnh')+(x.sprite?' ✓':' · chưa ghép')+' | parent='+fmt(b.parent)+' | boneXY='+fmt([b.x,b.y])+' | skinXY='+fmt([sk.x,sk.y])+' | skinScale='+fmt([sk.cX,sk.cY])+' | spriteWH='+fmt([sp.width,sp.height])+' | trimOffset='+fmt(sp.offset)+' | sourceSize='+fmt(sp.sourceSize);
+  })];
   lines.forEach(v=>{const d=document.createElement('div');d.textContent=v;details.appendChild(d)});
   const found=layerRecords.filter(x=>x.sprite).length;
   status.textContent='Đã ghép '+found+'/'+tracks.length+' bone với sprite trong atlas '+(atlasId||'không rõ')+'.';
