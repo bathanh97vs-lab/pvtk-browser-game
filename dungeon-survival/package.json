@@ -5,7 +5,8 @@
   "description": "Isolated browser prototype/server workspace for Dungeon Survival",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "postinstall": "node ../scripts/inspect-dungeon-xapk.js"
   },
   "dependencies": {
     "express": "^5.1.0"
