@@ -65,8 +65,8 @@ async function main() {
       entryCount: entries.length,
       manifestPresent: entries.includes("AndroidManifest.xml"),
       assetsCount: assets.length,
-      libraries: libs.slice(0,80),
-      assetSamples: assets.slice(0,160),
+      libraries: libs.slice(0,100),
+      assetSamples: assets.slice(0,180),
       topExtensions: summarize(entries)
     });
   }
@@ -109,6 +109,14 @@ async function main() {
   };
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "source-inventory.json"), JSON.stringify(report, null, 2));
+  console.log("[xapk-inspect] REPORT " + JSON.stringify({
+    xapkBytes: report.xapkBytes,
+    outerEntries: report.outerEntryCount,
+    outerSamples: report.outerSamples,
+    xapkManifest: report.xapkManifest,
+    apkFiles: report.apkFiles,
+    obbFiles: report.obbFiles
+  }));
   console.log("[xapk-inspect] Wrote source-inventory.json; APKs=" + apkReports.length + ", OBBs=" + obbReports.length);
 }
 main().catch(error => {
