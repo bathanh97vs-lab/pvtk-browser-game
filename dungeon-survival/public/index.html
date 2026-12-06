@@ -53,6 +53,25 @@ h2{font-size:15px;margin:0 0 12px;color:#f0d49b}.hero{display:flex;gap:10px;alig
 <div class="asset-grid" id="assetGrid" aria-label="Các khung sprite Alchemist"></div>
 </div>
 </section>
+
+<section class="asset-lab" id="csbLab">
+<h2>TRÌNH KIỂM TRA HOẠT ẢNH CSB</h2>
+<p>Đọc dữ liệu xương, chuyển động và frame trích xuất từ CSB. Nếu ảnh bone khớp với thư viện sprite đã giải mã, trình xem sẽ hiển thị ảnh đó cùng biến đổi tỷ lệ/vị trí. Đây là trình xem kiểm chứng từng bone, chưa mô phỏng đầy đủ hệ thống xương Cocos.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px">
+<select id="csbSelect" aria-label="Chọn tệp hoạt ảnh" style="flex:1;min-width:190px;background:#111923;color:#fff;border:1px solid #59677a;border-radius:8px;padding:8px"></select>
+<select id="csbMove" aria-label="Chọn chuyển động" style="flex:1;min-width:150px;background:#111923;color:#fff;border:1px solid #59677a;border-radius:8px;padding:8px"></select>
+<button class="action" id="csbPlay">▶ Phát</button>
+<button class="action" id="csbStep">Từng frame</button>
+</div>
+<div class="asset-view">
+<div>
+<div class="asset-main" id="csbStage" style="min-height:250px;overflow:hidden"><span>Đang tải dữ liệu CSB...</span></div>
+<div class="asset-status" id="csbStatus">Đang tải csb-animations.json...</div>
+<input id="csbTimeline" type="range" min="0" max="0" value="0" style="width:100%;margin-top:10px">
+</div>
+<div class="log" id="csbDetails" style="max-height:290px;margin:0">Chưa có dữ liệu.</div>
+</div>
+</section>
 </main>
 <script>
 const W=9,H=7;
@@ -134,6 +153,73 @@ draw();
  heroes.forEach(h=>{const o=document.createElement('option');o.value=h.id;o.textContent=h.name;select.appendChild(o)});
  select.addEventListener('change',()=>load(select.value));
  await load(select.value||'alchemist0');
+})();
+</script>
+<script>
+(async function csbViewer(){
+ const $=id=>document.getElementById(id),fileSel=$('csbSelect'),moveSel=$('csbMove'),stage=$('csbStage'),status=$('csbStatus'),details=$('csbDetails'),timeline=$('csbTimeline'),play=$('csbPlay');
+ let data=null,manifestCache=new Map(),timer=null,frameAt=0,currentFrames=[];
+ const stop=()=>{if(timer)clearInterval(timer);timer=null;play.textContent='▶ Phát'};
+ const arr=v=>v==null?[]:Array.isArray(v)?v:[v];
+ async function manifest(id){if(!id)return null;if(manifestCache.has(id))return manifestCache.get(id);try{const r=await fetch('/'+id+'-sprites.json');const j=r.ok?await r.json():null;manifestCache.set(id,j);return j}catch{manifestCache.set(id,null);return null}}
+ function selectedFile(){return data?.files?.find(x=>x.path===fileSel.value)}
+ function selectedMove(){return selectedFile()?.animations?.find(x=>x.name===moveSel.value)}
+ async function loadMoves(){
+  stop();const f=selectedFile();moveSel.innerHTML='';
+  for(const m of f?.animations||[]){const o=document.createElement('option');o.value=m.name||'';o.textContent=(m.name||'Chuyển động')+' · '+m.duration+'f';moveSel.appendChild(o)}
+  await renderMove();
+ }
+ async function renderMove(){
+  stop();const f=selectedFile(),m=selectedMove();stage.innerHTML='';details.textContent='';
+  if(!f||!m){stage.textContent='Tệp này không có chuyển động được giải mã.';return}
+  const tracks=arr(m.tracks),track=tracks[0],bone=f.bones?.find(b=>b.name===track?.boneName),display=arr(bone?.display).flatMap(d=>arr(d.name)).filter(Boolean)[0]||track?.displayNames?.[0]||'';
+  const atlas=m.atlas||f.atlas||{};
+  const atlasId=(atlas.name||'').replace(/\.png$/i,'').replace(/\.plist$/i,'').split('/').pop();
+  const mf=await manifest(atlasId);
+  let sprite=mf?.frames?.find(x=>x.name===display||x.name.replace(/\.png$/i,'')===display.replace(/\.png$/i,''));
+  if(!sprite&&mf?.frames?.length===1)sprite=mf.frames[0];
+  const img=document.createElement('img');
+  if(sprite){img.src=sprite.file;img.alt=display;img.style.maxHeight='210px';img.style.maxWidth='90%';}
+  else {img.alt='Không tìm thấy sprite khớp';img.style.display='none';}
+  const info=document.createElement('div');info.style.cssText='color:#9ca9ba;font-size:12px;text-align:center;padding:8px';
+  info.textContent=sprite?'Sprite: '+sprite.name:'Chưa tìm thấy ảnh '+(display||'(bone không khai báo ảnh)')+' trong atlas đã giải mã: '+(atlasId||'không rõ');
+  stage.append(img,info);
+  currentFrames=arr(track?.frames);frameAt=0;timeline.max=Math.max(0,currentFrames.length-1);timeline.value=0;
+  details.innerHTML='';
+  const lines=[
+   'Tệp: '+f.path,
+   'Armature: '+(f.armatureName||'—'),
+   'Atlas: '+(atlas.plist||atlas.name||'—'),
+   'Chuyển động: '+m.name,
+   'Bone: '+(track?.boneName||'—'),
+   'Thời lượng khai báo: '+m.duration+' frame',
+   'Số track: '+tracks.length,
+   'Số mốc của track đầu: '+currentFrames.length,
+   'Ảnh bone: '+(display||'—')
+  ];
+  lines.forEach(s=>{const d=document.createElement('div');d.textContent=s;details.appendChild(d)});
+  if(tracks.length>1){const d=document.createElement('div');d.textContent='Lưu ý: hiện trình xem đang kiểm tra track đầu tiên ('+track.boneName+'), tổng cộng '+tracks.length+' track.';details.appendChild(d)}
+  status.textContent=sprite?'Đã ghép được sprite theo tên bone.':'Đã đọc dữ liệu chuyển động; cần giải mã thêm atlas tương ứng để hiện ảnh.';
+  showFrame(0);
+ }
+ function showFrame(i){
+  const f=currentFrames[i];if(!f)return;frameAt=i;timeline.value=i;
+  const img=stage.querySelector('img');
+  if(img&&img.style.display!=='none')img.style.transform='translate('+Number(f.x||0)+'px,'+(-Number(f.y||0))+'px) scale('+Number(f.scaleX||1)+','+Number(f.scaleY||1)+') rotate('+Number(f.skewX||0)+'deg)';
+  const label=stage.querySelector('div');if(label)label.textContent='Frame '+f.frameIndex+' · scale '+Number(f.scaleX||1).toFixed(3)+' × '+Number(f.scaleY||1).toFixed(3)+' · x '+f.x+' · y '+f.y;
+  status.textContent='Mốc '+(i+1)+'/'+currentFrames.length+' · frame index '+f.frameIndex+' · display '+f.displaySource+' → '+f.displayTarget;
+ }
+ fileSel.addEventListener('change',loadMoves);moveSel.addEventListener('change',renderMove);timeline.addEventListener('input',()=>{stop();showFrame(Number(timeline.value))});
+ $('csbStep').addEventListener('click',()=>{stop();if(currentFrames.length)showFrame((frameAt+1)%currentFrames.length)});
+ play.addEventListener('click',()=>{if(timer){stop();return}if(!currentFrames.length)return;play.textContent='Ⅱ Tạm dừng';timer=setInterval(()=>showFrame((frameAt+1)%currentFrames.length),180)});
+ try{
+  const r=await fetch('/csb-animations.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json();
+  const files=(data.files||[]).filter(x=>x.animations?.length);
+  files.forEach(f=>{const o=document.createElement('option');o.value=f.path;o.textContent=f.path.replace('assets/anim/','');fileSel.appendChild(o)});
+  if(!files.length)throw new Error('Không có chuyển động trong dữ liệu xuất');
+  status.textContent='Đã nạp '+files.length+' tệp CSB có chuyển động · '+data.summary.frames+' frame.';
+  await loadMoves();
+ }catch(e){stage.textContent='Chưa tải được dữ liệu CSB.';status.textContent='Lỗi: '+e.message}
 })();
 </script>
 </body></html>
