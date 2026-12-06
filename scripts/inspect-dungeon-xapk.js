@@ -48,7 +48,9 @@ async function main() {
   const manifestNames = outer.filter(x => /manifest\.json$/i.test(x));
   const extracted = path.join(workDir, "parts");
   fs.mkdirSync(extracted);
-  execFileSync("unzip", ["-oq", xapkPath, "*.apk", "*.obb", "manifest.json", "-d", extracted], { stdio: "ignore" });
+  for (const entry of [...apkNames, ...obbNames, ...manifestNames]) {
+    execFileSync("unzip", ["-oq", xapkPath, entry, "-d", extracted], { stdio: "ignore" });
+  }
 
   const apkReports = [];
   for (const relative of apkNames) {
@@ -64,7 +66,7 @@ async function main() {
       manifestPresent: entries.includes("AndroidManifest.xml"),
       assetsCount: assets.length,
       libraries: libs.slice(0,80),
-      assetSamples: assets.slice(0,120),
+      assetSamples: assets.slice(0,160),
       topExtensions: summarize(entries)
     });
   }
@@ -80,7 +82,7 @@ async function main() {
       bytes: fs.statSync(file).size,
       zipReadable: entries.length > 0,
       entryCount: entries.length,
-      samples: entries.slice(0,160),
+      samples: entries.slice(0,200),
       topExtensions: summarize(entries)
     });
   }
