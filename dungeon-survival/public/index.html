@@ -158,10 +158,15 @@ draw();
 <script>
 (async function csbViewer(){
  const $=id=>document.getElementById(id),fileSel=$('csbSelect'),moveSel=$('csbMove'),stage=$('csbStage'),status=$('csbStatus'),details=$('csbDetails'),timeline=$('csbTimeline'),play=$('csbPlay');
- let data=null,manifestCache=new Map(),timer=null,frameAt=0,currentFrames=[],currentTracks=[];
+ let data=null,manifestCache=new Map(),timer=null,frameAt=0,currentTracks=[];
  const stop=()=>{if(timer)clearInterval(timer);timer=null;play.textContent='▶ Phát'};
  const arr=v=>v==null?[]:Array.isArray(v)?v:[v];
- async function manifest(id){if(!id)return null;if(manifestCache.has(id))return manifestCache.get(id);try{const r=await fetch('/'+id+'-sprites.json');const j=r.ok?await r.json():null;manifestCache.set(id,j);return j}catch{manifestCache.set(id,null);return null}}
+ async function manifest(id){
+  if(!id)return null;
+  if(manifestCache.has(id))return manifestCache.get(id);
+  try{const r=await fetch('/'+id+'-sprites.json');const j=r.ok?await r.json():null;manifestCache.set(id,j);return j}
+  catch{manifestCache.set(id,null);return null}
+ }
  function selectedFile(){return data?.files?.find(x=>x.path===fileSel.value)}
  function selectedMove(){return selectedFile()?.animations?.find(x=>x.name===moveSel.value)}
  async function loadMoves(){
@@ -170,70 +175,56 @@ draw();
   await renderMove();
  }
  async function renderMove(){
-  stop();const f=selectedFile(),m=selectedMove();stage.innerHTML='';details.textContent='';
-  if(!f||!m){stage.textContent='Tệp này không có chuyển động được giải mã.';return}
+  stop();const f=selectedFile(),m=selectedMove();stage.innerHTML='';details.innerHTML='';
+  if(!f||!m){stage.textContent='Tệp này không có chuyển động được giải mã.';currentTracks=[];return}
   const tracks=arr(m.tracks),atlas=f.atlas||{};
-  const atlasRaw=typeof atlas.name==='string'?atlas.name:(typeof atlas.plist==='string'?atlas.plist:'');
-  const atlasLeaf=atlasRaw.split('/').pop();const atlasId=atlasLeaf.toLowerCase().endsWith('.plist')?atlasLeaf.slice(0,-6):(atlasLeaf.toLowerCase().endsWith('.png')?atlasLeaf.slice(0,-4):atlasLeaf);
-  const mf=await manifest(atlasId);
-  const layerRecords=[];
+  const plist=typeof atlas.plist==='string'?atlas.plist:'';
+  const atlasRaw=plist|| (typeof atlas.name==='string'?atlas.name:'');
+  const atlasLeaf=atlasRaw.split('/').pop();
+  const atlasId=atlasLeaf.toLowerCase().endsWith('.plist')?atlasLeaf.slice(0,-6):(atlasLeaf.toLowerCase().endsWith('.png')?atlasLeaf.slice(0,-4):atlasLeaf);
+  const mf=await manifest(atlasId),layerRecords=[];
   for(const track of tracks){
    const bone=f.bones?.find(b=>b.name===track?.boneName);
    const display=arr(bone?.display).flatMap(d=>arr(d.name)).filter(Boolean)[0]||track?.displayNames?.[0]||'';
-   let sprite=mf?.frames?.find(x=>x.name===display||x.name.replace(/\\.png$/i,'')===display.replace(/\\.png$/i,''));
+   const clean=s=>String(s||'').split('/').pop().replace(/\.png$/i,'');
+   let sprite=mf?.frames?.find(x=>clean(x.name)===clean(display));
    if(!sprite&&mf?.frames?.length===1)sprite=mf.frames[0];
    const layer=document.createElement('div');
    layer.style.cssText='position:absolute;inset:0;display:grid;place-items:center;pointer-events:none';
    const img=document.createElement('img');
    if(sprite){img.src=sprite.file;img.alt=display;img.style.cssText='max-height:210px;max-width:90%;object-fit:contain;transform-origin:center'}
-   else {img.style.display='none';}
+   else img.style.display='none';
    layer.appendChild(img);stage.appendChild(layer);
    layerRecords.push({track,img,sprite,display});
   }
-  const info=document.createElement('div');info.dataset.frameLabel='1';info.style.cssText='position:absolute;left:8px;right:8px;bottom:4px;color:#9ca9ba;font-size:11px;text-align:center;padding:5px;background:#0b1017cc';
+  const info=document.createElement('div');info.dataset.frameLabel='1';
+  info.style.cssText='position:absolute;left:8px;right:8px;bottom:4px;color:#9ca9ba;font-size:11px;text-align:center;padding:5px;background:#0b1017cc';
   stage.style.position='relative';stage.appendChild(info);
-  currentTracks=layerRecords;currentFrames=arr(tracks[0]?.frames);frameAt=0;
+  currentTracks=layerRecords;frameAt=0;
   const maxFrames=Math.max(0,...tracks.map(t=>arr(t.frames).length));
   timeline.max=Math.max(0,maxFrames-1);timeline.value=0;
-  const lines=[
-   'Tệp: '+f.path,'Armature: '+(f.armatureName||'—'),
-   'Atlas: '+(atlas.plist||atlas.name||'—'),'Chuyển động: '+m.name,
-   'Thời lượng khai báo: '+m.duration+' frame','Số track: '+tracks.length,
-   ...layerRecords.map(x=>'Bone '+(x.track.boneName||'—')+': '+(x.display||'không có ảnh')+(x.sprite?' ✓':' · chưa ghép sprite'))
-  ];
+  const lines=['Tệp: '+f.path,'Armature: '+(f.armatureName||'—'),'Atlas: '+(atlas.plist||atlas.name||'—'),'Chuyển động: '+m.name,'Thời lượng khai báo: '+m.duration+' frame','Số track: '+tracks.length,...layerRecords.map(x=>'Bone '+(x.track.boneName||'—')+': '+(x.display||'không có ảnh')+(x.sprite?' ✓':' · chưa ghép sprite'))];
   lines.forEach(v=>{const d=document.createElement('div');d.textContent=v;details.appendChild(d)});
   const found=layerRecords.filter(x=>x.sprite).length;
   status.textContent='Đã ghép '+found+'/'+tracks.length+' bone với sprite trong atlas '+(atlasId||'không rõ')+'.';
   showFrame(0);
  }
- fileSel.addEventListener('change',loadMoves);moveSel.addEventListener('change',renderMove);timeline.addEventListener('input',()=>{stop();showFrame(Number(timeline.value))});
- $('csbStep').addEventListener('click',()=>{stop();if(currentTracks.length)showFrame((frameAt+1)%(Number(timeline.max)+1))});
- play.addEventListener('click',()=>{if(timer){stop();return}if(!currentTracks.length)return;play.textContent='Ⅱ Tạm dừng';timer=setInterval(()=>showFrame((frameAt+1)%(Number(timeline.max)+1)),180)});
- try{
-  const r=await fetch('/csb-animations.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json();
-  const files=(data.files||[]).filter(x=>x.animations?.length);
-  files.forEach(f=>{const o=document.createElement('option');o.value=f.path;o.textContent=f.path.replace('assets/anim/','');fileSel.appendChild(o)});
-  if(!files.length)throw new Error('Không có chuyển động trong dữ liệu xuất');
-  status.textContent='Đã nạp '+files.length+' tệp CSB có chuyển động · '+data.summary.frames+' frame.';
-  await loadMoves();
- }catch(e){stage.textContent='Chưa tải được dữ liệu CSB.';status.textContent='Lỗi: '+e.message}
-})();
-</script>
-</body></html function showFrame(i){
-  if(!currentTracks.length)return;frameAt=i;timeline.value=i;
-  let labels=[];
-  currentTracks.forEach(({track,img,sprite,display})=>{
+ function showFrame(i){
+  if(!currentTracks.length)return;
+  frameAt=i;timeline.value=i;const labels=[];
+  currentTracks.forEach(({track,img,sprite})=>{
    const frames=arr(track.frames),f=frames[Math.min(i,Math.max(0,frames.length-1))];
    if(!f)return;
-   if(sprite){img.style.transform='translate('+Number(f.x||0)+'px,'+(-Number(f.y||0))+'px) scale('+Number(f.scaleX||1)+','+Number(f.scaleY||1)+') rotate('+Number(f.skewX||0)+'deg)';}
+   if(sprite)img.style.transform='translate('+Number(f.x||0)+'px,'+(-Number(f.y||0))+'px) scale('+Number(f.scaleX||1)+','+Number(f.scaleY||1)+') rotate('+Number(f.skewX||0)+'deg)';
    labels.push((track.boneName||'bone')+': '+f.frameIndex+'f · '+Number(f.scaleX||1).toFixed(2)+'×'+Number(f.scaleY||1).toFixed(2));
   });
   const label=stage.querySelector('[data-frame-label]');if(label)label.textContent='Mốc '+(i+1)+' · '+labels.join(' | ');
   status.textContent='Frame mẫu '+(i+1)+'/'+(Number(timeline.max)+1)+' · '+labels.length+' track';
  }
- fileSel.addEventListener('change',loadMoves);moveSel.addEventListener('change',renderMove);timeline.addEventListener('input',()=>{stop();showFrame(Number(timeline.value))});
- $('csbStep').addEventListener('click',()=>{stop();if(currentFrames.length)showFrame((frameAt+1)%currentFrames.length)});
- play.addEventListener('click',()=>{if(timer){stop();return}if(!currentFrames.length)return;play.textContent='Ⅱ Tạm dừng';timer=setInterval(()=>showFrame((frameAt+1)%currentFrames.length),180)});
+ fileSel.addEventListener('change',loadMoves);moveSel.addEventListener('change',renderMove);
+ timeline.addEventListener('input',()=>{stop();showFrame(Number(timeline.value))});
+ $('csbStep').addEventListener('click',()=>{stop();if(currentTracks.length)showFrame((frameAt+1)%(Number(timeline.max)+1))});
+ play.addEventListener('click',()=>{if(timer){stop();return}if(!currentTracks.length)return;play.textContent='Ⅱ Tạm dừng';timer=setInterval(()=>showFrame((frameAt+1)%(Number(timeline.max)+1)),180)});
  try{
   const r=await fetch('/csb-animations.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json();
   const files=(data.files||[]).filter(x=>x.animations?.length);
