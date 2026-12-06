@@ -13,7 +13,7 @@ const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
 function parseCocoBinary(fileBytes){
- const header={fileDesc:fileBytes.toString("ascii",0,32).replace(/\\0.*$/s,""),version:fileBytes.toString("ascii",32,64).replace(/\\0.*$/s,""),dataSize:fileBytes.readUInt32LE(64),compressSize:fileBytes.readUInt32LE(68),objectCount:fileBytes.readUInt32LE(72),attribMemAddr:fileBytes.readUInt32LE(76),nodeMemAddr:fileBytes.readUInt32LE(80),stringMemAddr:fileBytes.readUInt32LE(84)};
+ const header={fileDesc:fileBytes.toString("ascii",0,32).replace(/\0.*$/s,""),version:fileBytes.toString("ascii",32,64).replace(/\\0.*$/s,""),dataSize:fileBytes.readUInt32LE(64),compressSize:fileBytes.readUInt32LE(68),objectCount:fileBytes.readUInt32LE(72),attribMemAddr:fileBytes.readUInt32LE(76),nodeMemAddr:fileBytes.readUInt32LE(80),stringMemAddr:fileBytes.readUInt32LE(84)};
  if(header.fileDesc!=="CocosStudio-UI"||fileBytes.length<88)throw new Error("Invalid Coco binary header");
  const packed=fileBytes.subarray(88,88+header.compressSize);
  const data=header.compressSize?zlib.inflateSync(packed):Buffer.from(packed);
