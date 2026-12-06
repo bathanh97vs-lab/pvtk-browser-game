@@ -13,7 +13,7 @@ const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*
 const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
 const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
 function parseCocoBinary(fileBytes){
- const header={fileDesc:fileBytes.toString("ascii",0,32).replace(/\0.*$/s,""),version:fileBytes.toString("ascii",32,64).replace(/\\0.*$/s,""),dataSize:fileBytes.readUInt32LE(64),compressSize:fileBytes.readUInt32LE(68),objectCount:fileBytes.readUInt32LE(72),attribMemAddr:fileBytes.readUInt32LE(76),nodeMemAddr:fileBytes.readUInt32LE(80),stringMemAddr:fileBytes.readUInt32LE(84)};
+ const header={fileDesc:fileBytes.toString("ascii",0,32).replace(/\0.*$/s,""),version:fileBytes.toString("ascii",32,64).replace(/\0.*$/s,""),dataSize:fileBytes.readUInt32LE(64),compressSize:fileBytes.readUInt32LE(68),objectCount:fileBytes.readUInt32LE(72),attribMemAddr:fileBytes.readUInt32LE(76),nodeMemAddr:fileBytes.readUInt32LE(80),stringMemAddr:fileBytes.readUInt32LE(84)};
  if(header.fileDesc!=="CocosStudio-UI"||fileBytes.length<88)throw new Error("Invalid Coco binary header");
  const packed=fileBytes.subarray(88,88+header.compressSize);
  const data=header.compressSize?zlib.inflateSync(packed):Buffer.from(packed);
@@ -43,8 +43,10 @@ function parseCocoBinary(fileBytes){
   }
   return {key,value};
  }
+ const rootNode=nodeAt(header.nodeMemAddr);
+ const objectDebug=Array.from({length:Math.min(header.objectCount,4)},(_,i)=>{const o=objectAt(i);return {i,...o,attrs:Array.from({length:Math.min(o.attributeCount,8)},(_,j)=>attributeAt(header.attribMemAddr+o.attributeOffset+j*8))};});
  const root=decodeNode(header.nodeMemAddr);
- return {header,payloadBytes:data.length,root:root.value};
+ return {header,payloadBytes:data.length,root:root.value,debug:{rootNode,objectDebug}};
 }
 function parsePKM(gzipBytes){
  const p=zlib.gunzipSync(gzipBytes);
@@ -109,7 +111,7 @@ async function main(){
  const csbStringSummary={fileCount:csbAnimationInventory.length,filesWithCandidates:csbAnimationInventory.filter(x=>x.animationCandidates.length).length,totalCandidates:csbAnimationInventory.reduce((n,x)=>n+x.animationCandidates.length,0)};
  const csbDecodedSamples=[];
  for(const file of csbFiles.slice(0,12)){
-  try{const parsed=parseCocoBinary(read(base,file));const root=parsed.root||{};csbDecodedSamples.push({path:file,header:parsed.header,payloadBytes:parsed.payloadBytes,rootKeys:Object.keys(root),contentScale:root.content_scale,configFiles:root.config_file_path,armatures:(root.armature_data||[]).map(a=>({name:a.name,version:a.version,bones:(a.bone_data||[]).map(b=>b.name)})),animations:(root.animation_data||[]).map(a=>({name:a.name,movements:(a.mov_data||[]).map(m=>({name:m.name,duration:m.duration,bones:(m.mov_bone_data||[]).map(b=>({name:b.name,frames:(b.frame_data||[]).length}))}))})),textures:(root.texture_data||[]).map(t=>t.name)});}
+  try{const parsed=parseCocoBinary(read(base,file));const root=parsed.root||{};csbDecodedSamples.push({path:file,header:parsed.header,payloadBytes:parsed.payloadBytes,rootKeys:Object.keys(root),debug:parsed.debug,contentScale:root.content_scale,configFiles:root.config_file_path,armatures:(root.armature_data||[]).map(a=>({name:a.name,version:a.version,bones:(a.bone_data||[]).map(b=>b.name)})),animations:(root.animation_data||[]).map(a=>({name:a.name,movements:(a.mov_data||[]).map(m=>({name:m.name,duration:m.duration,bones:(m.mov_bone_data||[]).map(b=>({name:b.name,frames:(b.frame_data||[]).length}))}))})),textures:(root.texture_data||[]).map(t=>t.name)});}
   catch(error){csbDecodedSamples.push({path:file,error:error.message||String(error)});}
  }
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
