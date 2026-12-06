@@ -185,7 +185,9 @@ draw();
   const mf=await manifest(atlasId),layerRecords=[];
   for(const track of tracks){
    const bone=f.bones?.find(b=>b.name===track?.boneName);
-   const display=arr(bone?.display).flatMap(d=>arr(d.name)).filter(Boolean)[0]||track?.displayNames?.[0]||'';
+   const displayData=arr(bone?.display).find(d=>d?.name)||arr(bone?.display)[0]||null;
+   const display=displayData?.name||track?.displayNames?.[0]||'';
+   const skin=arr(displayData?.skin)[0]||{};
    const clean=s=>String(s||'').split('/').pop().replace(/\.png$/i,'');
    let sprite=mf?.frames?.find(x=>clean(x.name)===clean(display));
    if(!sprite&&mf?.frames?.length===1)sprite=mf.frames[0];
@@ -195,7 +197,7 @@ draw();
    if(sprite){img.src=sprite.file;img.alt=display;img.style.cssText='max-height:210px;max-width:90%;object-fit:contain;transform-origin:center'}
    else img.style.display='none';
    layer.appendChild(img);stage.appendChild(layer);
-   layerRecords.push({track,img,sprite,display,bone});
+   layerRecords.push({track,img,sprite,display,bone,skin,layer});
   }
   const info=document.createElement('div');info.dataset.frameLabel='1';
   info.style.cssText='position:absolute;left:8px;right:8px;bottom:4px;color:#9ca9ba;font-size:11px;text-align:center;padding:5px;background:#0b1017cc';
@@ -244,12 +246,16 @@ draw();
    };
    poseCache.set(name,pose);return pose;
   };
-  currentTracks.forEach(({track,img,sprite,bone})=>{
+  currentTracks.forEach(({track,img,sprite,bone,skin,layer})=>{
    const key=keyAt(track);if(!key)return;
    const pose=worldPose({track,bone});
+   const sx=pose.sx*Number(skin.cX||1),sy=pose.sy*Number(skin.cY||1);
+   const x=pose.x+Number(skin.x||0)*pose.sx+Number(key.x||0)*0;
+   const y=pose.y+Number(skin.y||0)*pose.sy+Number(key.y||0)*0;
+   const angle=pose.angle+Number(skin.kX||0);
+   layer.style.zIndex=String(Number(bone?.z||0)+Number(key.z||0));
    if(sprite){
-    const x=pose.x,y=pose.y;
-    img.style.transform='translate('+x+'px,'+(-y)+'px) scale('+pose.sx+','+pose.sy+') rotate('+pose.angle+'deg)';
+    img.style.transform='translate('+x+'px,'+(-y)+'px) scale('+sx+','+sy+') rotate('+angle+'deg)';
    }
    labels.push((track.boneName||'bone')+': '+key.frameIndex+'f · '+Number(key.scaleX||1).toFixed(2)+'×'+Number(key.scaleY||1).toFixed(2));
   });
