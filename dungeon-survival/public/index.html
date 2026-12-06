@@ -195,7 +195,7 @@ draw();
    if(sprite){img.src=sprite.file;img.alt=display;img.style.cssText='max-height:210px;max-width:90%;object-fit:contain;transform-origin:center'}
    else img.style.display='none';
    layer.appendChild(img);stage.appendChild(layer);
-   layerRecords.push({track,img,sprite,display});
+   layerRecords.push({track,img,sprite,display,bone});
   }
   const info=document.createElement('div');info.dataset.frameLabel='1';
   info.style.cssText='position:absolute;left:8px;right:8px;bottom:4px;color:#9ca9ba;font-size:11px;text-align:center;padding:5px;background:#0b1017cc';
@@ -212,14 +212,46 @@ draw();
  function showFrame(i){
   if(!currentTracks.length)return;
   frameAt=i;timeline.value=i;const labels=[];
-  currentTracks.forEach(({track,img,sprite})=>{
-   const frames=arr(track.frames);
-   if(!frames.length)return;
+  const boneByName=new Map(currentTracks.map(x=>[x.track.boneName,x]));
+  const poseCache=new Map();
+  const keyAt=(track)=>{
+   const frames=arr(track?.frames);
+   if(!frames.length)return null;
    const ordered=frames.slice().sort((a,b)=>(Number(a.frameIndex)||0)-(Number(b.frameIndex)||0));
-   let f=ordered[0];
-   for(const key of ordered){if((Number(key.frameIndex)||0)<=i)f=key;else break;}
-   if(sprite)img.style.transform='translate('+Number(f.x||0)+'px,'+(-Number(f.y||0))+'px) scale('+Number(f.scaleX||1)+','+Number(f.scaleY||1)+') rotate('+Number(f.skewX||0)+'deg)';
-   labels.push((track.boneName||'bone')+': '+f.frameIndex+'f · '+Number(f.scaleX||1).toFixed(2)+'×'+Number(f.scaleY||1).toFixed(2));
+   let key=ordered[0];
+   for(const candidate of ordered){if((Number(candidate.frameIndex)||0)<=i)key=candidate;else break}
+   return key;
+  };
+  const worldPose=(record,seen=new Set())=>{
+   const name=record?.track?.boneName||'';
+   if(poseCache.has(name))return poseCache.get(name);
+   if(seen.has(name))return {x:0,y:0,sx:1,sy:1,angle:0};
+   seen.add(name);
+   const key=keyAt(record.track)||{};
+   const bone=record.bone||{};
+   const parentName=bone.parent;
+   const parentRecord=parentName?boneByName.get(parentName):null;
+   const parent=parentRecord?worldPose(parentRecord,seen):{x:0,y:0,sx:1,sy:1,angle:0};
+   const localX=Number(bone.x||0)+Number(key.x||0);
+   const localY=Number(bone.y||0)+Number(key.y||0);
+   const angle=Number(key.skewX||0);
+   const pose={
+    x:parent.x+localX*parent.sx,
+    y:parent.y+localY*parent.sy,
+    sx:parent.sx*Number(key.scaleX||1),
+    sy:parent.sy*Number(key.scaleY||1),
+    angle:parent.angle+angle
+   };
+   poseCache.set(name,pose);return pose;
+  };
+  currentTracks.forEach(({track,img,sprite,bone})=>{
+   const key=keyAt(track);if(!key)return;
+   const pose=worldPose({track,bone});
+   if(sprite){
+    const x=pose.x,y=pose.y;
+    img.style.transform='translate('+x+'px,'+(-y)+'px) scale('+pose.sx+','+pose.sy+') rotate('+pose.angle+'deg)';
+   }
+   labels.push((track.boneName||'bone')+': '+key.frameIndex+'f · '+Number(key.scaleX||1).toFixed(2)+'×'+Number(key.scaleY||1).toFixed(2));
   });
   const label=stage.querySelector('[data-frame-label]');if(label)label.textContent='Mốc '+(i+1)+' · '+labels.join(' | ');
   status.textContent='Frame '+(i+1)+'/'+(Number(timeline.max)+1)+' · đang dùng mốc keyframe gần nhất · '+labels.length+' track';
