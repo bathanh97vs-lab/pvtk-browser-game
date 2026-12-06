@@ -46,7 +46,7 @@ function parseCocoBinary(fileBytes){
  const rootNode=nodeAt(header.nodeMemAddr);
  const objectDebug=Array.from({length:Math.min(header.objectCount,4)},(_,i)=>{const o=objectAt(i);return {i,...o,attrs:Array.from({length:Math.min(o.attributeCount,8)},(_,j)=>attributeAt(header.attribMemAddr+o.attributeOffset+j*8))};});
  const root=decodeNode(header.nodeMemAddr);
- return {header,payloadBytes:data.length,root:root.value,debug:{rootNode,objectDebug,rootChildren:Array.from({length:rootNode.childCount},(_,i)=>{const off=header.nodeMemAddr+rootNode.childOffset+i*16;return {off,hex:data.subarray(off,off+16).toString("hex"),node:nodeAt(off)};})}};
+ return {header,payloadBytes:data.length,root:root.value,debug:{rootNode,objectDebug,rootChildren:Array.from({length:rootNode.childCount},(_,i)=>{const off=header.nodeMemAddr+rootNode.childOffset+i*16,n=nodeAt(off);return {off,hex:data.subarray(off,off+16).toString("hex"),node:n,valueString:readCString(header.stringMemAddr+n.valueOffset),children:Array.from({length:Math.min(n.childCount,8)},(_,j)=>{const co=header.nodeMemAddr+n.childOffset+j*16,cn=nodeAt(co);return {off:co,hex:data.subarray(co,co+16).toString("hex"),node:cn,valueString:readCString(header.stringMemAddr+cn.valueOffset)};})};})}};
 }
 function parsePKM(gzipBytes){
  const p=zlib.gunzipSync(gzipBytes);
