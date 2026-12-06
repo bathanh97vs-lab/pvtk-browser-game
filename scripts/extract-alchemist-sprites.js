@@ -8,7 +8,8 @@ function nums(v){const a=String(v||"").match(/[0-9.-]+/g);return a?a.map(Number)
 async function extract(baseApk,publicDir,hero="alchemist",atlasBase=null){
  const names=execFileSync("unzip",["-Z1",baseApk],{encoding:"utf8"}).split(String.fromCharCode(10));
  const heroDir="assets/anim/hero/"+hero+"/";
- const preferred=atlasBase?atlasBase+".plist":heroDir+hero+"0.plist";\n const plistPath=names.find(n=>n===preferred)||names.find(n=>n.startsWith(heroDir)&&n.endsWith(".plist"));
+ const preferred=atlasBase?atlasBase+".plist":heroDir+hero+"0.plist";
+ const plistPath=names.find(n=>n===preferred)||names.find(n=>n.startsWith(heroDir)&&n.endsWith(".plist"));
  if(!plistPath)throw new Error("Alchemist atlas plist was not found in the base APK");
  const parsed=plist.parse(read(baseApk,plistPath).toString("utf8")),frames=parsed.frames||parsed.Frames;
  if(!frames||typeof frames!=="object")throw new Error("Alchemist plist has no frames dictionary");
