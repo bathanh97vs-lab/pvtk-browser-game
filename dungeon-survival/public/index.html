@@ -201,7 +201,7 @@ draw();
   info.style.cssText='position:absolute;left:8px;right:8px;bottom:4px;color:#9ca9ba;font-size:11px;text-align:center;padding:5px;background:#0b1017cc';
   stage.style.position='relative';stage.appendChild(info);
   currentTracks=layerRecords;frameAt=0;
-  const maxFrames=Math.max(0,...tracks.map(t=>arr(t.frames).length));
+  const maxFrames=Math.max(Number(m.duration)||0,...tracks.map(t=>arr(t.frames).reduce((n,k)=>Math.max(n,(Number(k.frameIndex)||0)+1),0)));
   timeline.max=Math.max(0,maxFrames-1);timeline.value=0;
   const lines=['Tệp: '+f.path,'Armature: '+(f.armatureName||'—'),'Atlas: '+(atlas.plist||atlas.name||'—'),'Chuyển động: '+m.name,'Thời lượng khai báo: '+m.duration+' frame','Số track: '+tracks.length,...layerRecords.map(x=>'Bone '+(x.track.boneName||'—')+': '+(x.display||'không có ảnh')+(x.sprite?' ✓':' · chưa ghép sprite'))];
   lines.forEach(v=>{const d=document.createElement('div');d.textContent=v;details.appendChild(d)});
@@ -213,13 +213,16 @@ draw();
   if(!currentTracks.length)return;
   frameAt=i;timeline.value=i;const labels=[];
   currentTracks.forEach(({track,img,sprite})=>{
-   const frames=arr(track.frames),f=frames[Math.min(i,Math.max(0,frames.length-1))];
-   if(!f)return;
+   const frames=arr(track.frames);
+   if(!frames.length)return;
+   const ordered=frames.slice().sort((a,b)=>(Number(a.frameIndex)||0)-(Number(b.frameIndex)||0));
+   let f=ordered[0];
+   for(const key of ordered){if((Number(key.frameIndex)||0)<=i)f=key;else break;}
    if(sprite)img.style.transform='translate('+Number(f.x||0)+'px,'+(-Number(f.y||0))+'px) scale('+Number(f.scaleX||1)+','+Number(f.scaleY||1)+') rotate('+Number(f.skewX||0)+'deg)';
    labels.push((track.boneName||'bone')+': '+f.frameIndex+'f · '+Number(f.scaleX||1).toFixed(2)+'×'+Number(f.scaleY||1).toFixed(2));
   });
   const label=stage.querySelector('[data-frame-label]');if(label)label.textContent='Mốc '+(i+1)+' · '+labels.join(' | ');
-  status.textContent='Frame mẫu '+(i+1)+'/'+(Number(timeline.max)+1)+' · '+labels.length+' track';
+  status.textContent='Frame '+(i+1)+'/'+(Number(timeline.max)+1)+' · đang dùng mốc keyframe gần nhất · '+labels.length+' track';
  }
  fileSel.addEventListener('change',loadMoves);moveSel.addEventListener('change',renderMove);
  timeline.addEventListener('input',()=>{stop();showFrame(Number(timeline.value))});
