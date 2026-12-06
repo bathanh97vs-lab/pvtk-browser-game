@@ -1,55 +1,39 @@
 #!/usr/bin/env node
-// Cloud-only inspection of the user's uploaded Dungeon Survival XAPK.
-// The temporary Dropbox URL is supplied only as a Render environment variable.
-// No APK/OBB binaries are copied into the public web directory.
+// Cloud-only XAPK metadata inspection. No original binary assets are published.
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os"),zlib=require("node:zlib");
 const {execFileSync}=require("node:child_process");
 const url=process.env.DUNGEON_XAPK_URL;
-if(!url){console.log("[xapk-inspect] DUNGEON_XAPK_URL is not set; skipping source inspection.");process.exit(0);}
-const root=path.resolve(__dirname,".."),outDir=path.join(root,"dungeon-survival","public"),workDir=fs.mkdtempSync(path.join(os.tmpdir(),"dungeon-xapk-")),xapkPath=path.join(workDir,"source.xapk");
-function listZip(file){return execFileSync("unzip",["-Z1",file],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?\n/).filter(Boolean);}
-function readZipBuffer(file,entry){return execFileSync("unzip",["-p",file,entry],{maxBuffer:32*1024*1024});}
-function readZipEntry(file,entry){return readZipBuffer(file,entry).toString("utf8");}
-function summarize(entries){const ext={};for(const name of entries){const base=name.split("/").pop(),match=base.match(/\.([^.]+)$/),key=match?match[1].toLowerCase():"[no extension]";ext[key]=(ext[key]||0)+1;}return Object.entries(ext).sort((a,b)=>b[1]-a[1]).slice(0,50).map(([extension,count])=>({extension,count}));}
-function countDirs(entries){const counts={};for(const name of entries){const parts=name.split("/"),key=parts.slice(0,Math.min(3,parts.length-1)).join("/");if(key)counts[key]=(counts[key]||0)+1;}return Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,120).map(([directory,count])=>({directory,count}));}
-function shapeOf(value){if(Array.isArray(value)){const first=value.find(x=>x&&typeof x==="object");return{type:"array",length:value.length,firstObjectKeys:first&&!Array.isArray(first)?Object.keys(first).slice(0,40):[]};}if(value&&typeof value==="object"){const keys=Object.keys(value),arrays={};for(const key of keys)if(Array.isArray(value[key]))arrays[key]=value[key].length;return{type:"object",keys:keys.slice(0,80),arrayCounts:arrays};}return{type:typeof value};}
-function printableStrings(buffer){return buffer.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];}
-function inspectCCZ(buffer){
- const result={bytes:buffer.length,magic:buffer.subarray(0,4).toString("ascii"),headerHex:buffer.subarray(0,16).toString("hex")};
- try{const plain=zlib.inflateSync(buffer.subarray(16));result.inflate="ok";result.inflatedBytes=plain.length;result.pvrMagicHex=plain.subarray(0,4).toString("hex");result.pvrMagicAscii=plain.subarray(0,4).toString("ascii");if(plain.length>=52)result.pvr3={versionHex:plain.subarray(0,4).toString("hex"),pixelFormatLow:plain.readUInt32LE(8),pixelFormatHigh:plain.readUInt32LE(12),colourSpace:plain.readUInt32LE(16),channelType:plain.readUInt32LE(20),height:plain.readUInt32LE(24),width:plain.readUInt32LE(28),depth:plain.readUInt32LE(32),surfaces:plain.readUInt32LE(36),faces:plain.readUInt32LE(40),mipMaps:plain.readUInt32LE(44),metadataBytes:plain.readUInt32LE(48)};}catch(e){result.inflate="failed: "+String(e.message||e);}return result;
+if(!url){console.log("[xapk-inspect] DUNGEON_XAPK_URL is not set; skipping.");process.exit(0);}
+const root=path.resolve(__dirname,".."),outDir=path.join(root,"dungeon-survival","public"),work=fs.mkdtempSync(path.join(os.tmpdir(),"dungeon-xapk-")),xapk=path.join(work,"source.xapk");
+const list=f=>execFileSync("unzip",["-Z1",f],{encoding:"utf8",maxBuffer:64*1024*1024}).split(/\r?\n/).filter(Boolean);
+const read=(f,n)=>execFileSync("unzip",["-p",f,n],{maxBuffer:32*1024*1024});
+const extCount=a=>{const m={};for(const n of a){const b=n.split("/").pop(),e=(b.match(/\.([^.]+)$/)||[])[1]||"[none]";m[e]=(m[e]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([extension,count])=>({extension,count}));};
+function inspectTexture(b){
+ const r={bytes:b.length,containerMagic:b.subarray(0,4).toString("hex")};let p=null;
+ try{if(b[0]===0x1f&&b[1]===0x8b){r.container="gzip";p=zlib.gunzipSync(b);}else if(b.subarray(0,4).toString("ascii")==="CCZ!"){r.container="CCZ";p=zlib.inflateSync(b.subarray(16));}else{r.container="unknown";}}
+ catch(e){r.decompressError=String(e.message||e);}
+ if(p){r.decompressedBytes=p.length;r.pvrMagicHex=p.subarray(0,4).toString("hex");r.pvrMagicAscii=p.subarray(0,4).toString("ascii");if(p.length>=52)r.pvrHeader={versionHex:p.subarray(0,4).toString("hex"),flags:p.readUInt32LE(4),pixelFormatLow:p.readUInt32LE(8),pixelFormatHigh:p.readUInt32LE(12),colourSpace:p.readUInt32LE(16),channelType:p.readUInt32LE(20),height:p.readUInt32LE(24),width:p.readUInt32LE(28),depth:p.readUInt32LE(32),surfaces:p.readUInt32LE(36),faces:p.readUInt32LE(40),mipMaps:p.readUInt32LE(44),metadataBytes:p.readUInt32LE(48)};}
+ return r;
 }
 async function main(){
- console.log("[xapk-inspect] Downloading the uploaded XAPK from Dropbox...");
- const response=await fetch(url,{redirect:"follow"});if(!response.ok||!response.body)throw new Error("Dropbox download failed with HTTP "+response.status);
- const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length<1000000)throw new Error("Downloaded XAPK is unexpectedly small.");
- fs.writeFileSync(xapkPath,bytes);execFileSync("unzip",["-tq",xapkPath],{stdio:"ignore"});
- const outer=listZip(xapkPath),apkNames=outer.filter(x=>/\.apk$/i.test(x)),obbNames=outer.filter(x=>/\.obb$/i.test(x)),manifestNames=outer.filter(x=>/manifest\.json$/i.test(x));
- const extracted=path.join(workDir,"parts");fs.mkdirSync(extracted);for(const entry of [...apkNames,...obbNames,...manifestNames])execFileSync("unzip",["-oq",xapkPath,entry,"-d",extracted],{stdio:"ignore"});
- const apkReports=[];let baseApk=null,baseEntries=[],armApk=null;
- for(const relative of apkNames){
-  const file=path.join(extracted,relative);if(!fs.existsSync(file))continue;const entries=listZip(file),assets=entries.filter(x=>x.startsWith("assets/")),textFiles=assets.filter(x=>/\.(json|xml|plist|lua|txt|properties|ini|csv|db|sqlite|cfg|config|js)$/i.test(x)),candidates=assets.filter(x=>/(map|role|hero|player|monster|enemy|skill|item|equip|scene|battle|ui|login|config|game|world|stage|level|loading|atlas)/i.test(x)),libs=entries.filter(x=>/^lib\//.test(x));
-  apkReports.push({name:relative,bytes:fs.statSync(file).size,entryCount:entries.length,assetsCount:assets.length,libraries:libs,assetExtensions:summarize(assets),assetDirectories:countDirs(assets),textFilePaths:textFiles.slice(0,500),gameplayCandidatePaths:candidates.slice(0,500)});
-  if(!/^config\./i.test(path.basename(relative))){baseApk=file;baseEntries=entries;}if(/config\.arm64_v8a\.apk$/i.test(relative))armApk=file;
+ console.log("[xapk-inspect] Downloading XAPK...");
+ const res=await fetch(url);if(!res.ok)throw new Error("Dropbox HTTP "+res.status);const buf=Buffer.from(await res.arrayBuffer());if(buf.length<1000000)throw new Error("XAPK unexpectedly small");fs.writeFileSync(xapk,buf);execFileSync("unzip",["-tq",xapk],{stdio:"ignore"});
+ const outer=list(xapk),apks=outer.filter(x=>/\.apk$/i.test(x)),obbs=outer.filter(x=>/\.obb$/i.test(x)),manifests=outer.filter(x=>/manifest\.json$/i.test(x)),parts=path.join(work,"parts");fs.mkdirSync(parts);
+ for(const n of [...apks,...obbs,...manifests])execFileSync("unzip",["-oq",xapk,n,"-d",parts],{stdio:"ignore"});
+ let base=null,baseEntries=[],arm=null;const apkReports=[];
+ for(const n of apks){const f=path.join(parts,n);if(!fs.existsSync(f))continue;const es=list(f),assets=es.filter(x=>x.startsWith("assets/")),libs=es.filter(x=>/^lib\//.test(x));apkReports.push({name:n,bytes:fs.statSync(f).size,entryCount:es.length,assetsCount:assets.length,libraries:libs,extensions:extCount(assets)});if(!/^config\./i.test(path.basename(n))){base=f;baseEntries=es;}if(/config\.arm64_v8a\.apk$/i.test(n))arm=f;}
+ const encrypted=[],keyFiles=[],pvrSamples=[],plistSamples=[],dataFiles=[];
+ if(base){
+  for(const n of baseEntries.filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});else dataFiles.push({path:n,bytes:b.length});}
+  for(const n of baseEntries.filter(x=>/(key|encrypt|crypto)/i.test(x)&&!x.endsWith("/")).slice(0,20)){const b=read(base,n);keyFiles.push({path:n,bytes:b.length,firstBytesHex:b.subarray(0,48).toString("hex"),preview:b.toString("utf8").replace(/[^\x20-\x7e]/g,".").slice(0,100)});}
+  for(const n of baseEntries.filter(x=>/\.pvr\.ccz$/i.test(x)&&/(anim\/hero\/alchemist|pack\/map_chengbao|pack\/scene_castle)/i.test(x)).slice(0,8))pvrSamples.push({path:n,...inspectTexture(read(base,n))});
+  for(const n of baseEntries.filter(x=>/\.plist$/i.test(x)&&/(anim\/hero\/alchemist|pack\/map_chengbao|pack\/scene_castle)/i.test(x)).slice(0,8)){const s=read(base,n).toString("utf8"),keys=[...s.matchAll(/<key>([^<]+)<\/key>/g)].map(x=>x[1]);plistSamples.push({path:n,bytes:Buffer.byteLength(s),frameKeyCount:keys.length,frameNames:keys.filter(x=>/\.png$/i.test(x)).slice(0,25)});}
  }
- const dataSummaries=[],atlasSummaries=[],csbSamples=[],pvrSamples=[],encryptionProbe={encryptedDataFiles:[],keyFiles:[],nativeMatches:[],nativeSymbols:[],disassembly:[]};
- if(baseApk){
-  for(const entry of baseEntries.filter(x=>/^assets\/data\/.*\.json$/i.test(x))){try{const raw=readZipBuffer(baseApk,entry),prefix=raw.subarray(0,12).toString("ascii").replace(/[^\x20-\x7e]/g,".");if(prefix.startsWith("XXTEA")){encryptionProbe.encryptedDataFiles.push({path:entry,bytes:raw.length,prefixHex:raw.subarray(0,12).toString("hex")});continue;}dataSummaries.push({path:entry,bytes:raw.length,...shapeOf(JSON.parse(raw.toString("utf8")))});}catch(error){dataSummaries.push({path:entry,parseError:String(error.message||error)});}}
-  for(const entry of baseEntries.filter(x=>/(key|encrypt|crypto)/i.test(x)&&!x.endsWith("/")).slice(0,30)){try{const raw=readZipBuffer(baseApk,entry);encryptionProbe.keyFiles.push({path:entry,bytes:raw.length,hex:raw.subarray(0,96).toString("hex"),printable:raw.toString("utf8").replace(/[^\x20-\x7e]/g,".").slice(0,240)});}catch{}}
-  for(const entry of baseEntries.filter(x=>/\.plist$/i.test(x)&&/(assets\/pack\/(map_|scene_|items|common)|assets\/anim\/(hero|monster|ui))/i.test(x)).slice(0,24)){try{const raw=readZipEntry(baseApk,entry),keys=[...raw.matchAll(/<key>([^<]+)<\/key>/g)].map(m=>m[1]);atlasSummaries.push({path:entry,bytes:Buffer.byteLength(raw),keyCount:keys.length,keySamples:keys.slice(0,24)});}catch{}}
-  for(const entry of baseEntries.filter(x=>/^assets\/res\/.*\.csb$/i.test(x)).slice(0,20)){try{const data=readZipBuffer(baseApk,entry);csbSamples.push({path:entry,bytes:data.length,headerHex:data.subarray(0,24).toString("hex")});}catch{}}
-  for(const entry of baseEntries.filter(x=>/\.pvr\.ccz$/i.test(x)&&/(anim\/hero\/alchemist|pack\/map_chengbao|pack\/scene_castle)/i.test(x)).slice(0,8)){try{const data=readZipBuffer(baseApk,entry);pvrSamples.push({path:entry,...inspectCCZ(data)});}catch(e){pvrSamples.push({path:entry,error:String(e.message||e)});}}
- }
- if(armApk){
-  const lib=readZipBuffer(armApk,"lib/arm64-v8a/libcocos2dcpp.so"),strings=printableStrings(lib);encryptionProbe.nativeMatches=strings.filter(s=>/(xxtea|encrypt|decrypt|dirty\.key|setkey|set_key)/i.test(s)).slice(0,100);
-  const libFile=path.join(workDir,"libcocos2dcpp.so");fs.writeFileSync(libFile,lib);
-  try{const symbols=execFileSync("readelf",["-Ws",libFile],{encoding:"utf8",maxBuffer:16*1024*1024});encryptionProbe.nativeSymbols=symbols.split(/\r?\n/).filter(s=>/(decryptData|xxtea_decrypt|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey|s_uEncryptionKey)/i.test(s)).slice(0,80);}catch(e){encryptionProbe.nativeSymbols=["readelf unavailable: "+String(e.message||e)];}
-  for(const sym of ["_Z11decryptDataPN7cocos2d4DataE","_Z13xxtea_decryptPhjS_jPj","_ZN14NetworkManager17decryptDynamicKeyENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"]){try{const dis=execFileSync("objdump",["-d","-C","--disassemble="+sym,libFile],{encoding:"utf8",maxBuffer:2*1024*1024});encryptionProbe.disassembly.push(dis.split(/\r?\n/).filter(s=>/<|^[0-9a-f]+:/.test(s)).slice(0,100));}catch(e){encryptionProbe.disassembly.push(["objdump unavailable or symbol absent: "+String(e.message||e)]);}}
- }
- const obbReports=[];for(const relative of obbNames){const file=path.join(extracted,relative);if(!fs.existsSync(file))continue;let entries=[];try{entries=listZip(file);}catch{}obbReports.push({name:relative,bytes:fs.statSync(file).size,zipReadable:entries.length>0,entryCount:entries.length,samples:entries.slice(0,200),topExtensions:summarize(entries)});}
- let manifest=null;for(const relative of manifestNames){const file=path.join(extracted,relative);if(fs.existsSync(file)){try{manifest=JSON.parse(fs.readFileSync(file,"utf8"));}catch{manifest={parseError:true};}break;}}
- const report={inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:bytes.length,archiveIntegrity:"ok",outerEntryCount:outer.length,outerSamples:outer,apkFiles:apkReports,dataSummaries,atlasSummaries,csbSamples,pvrSamples,encryptionProbe,obbFiles:obbReports,xapkManifest:manifest,note:"Metadata and format inventory only. Original binary assets are not published by this inspection step."};
+ let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
+ const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
+ const report={inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,plainJsonFiles:dataFiles,keyFiles,pvrSamples,plistSamples,nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
- console.log("[xapk-inspect] FORMAT "+JSON.stringify({pvrSamples,encryptedJsonCount:encryptionProbe.encryptedDataFiles.length,keyFiles:encryptionProbe.keyFiles.map(x=>({path:x.path,bytes:x.bytes,hex:x.hex.slice(0,48),printable:x.printable.slice(0,80)})),nativeSymbols:encryptionProbe.nativeSymbols}));
- console.log("[xapk-inspect] Wrote source-inventory.json; APKs="+apkReports.length+", OBBs="+obbReports.length);
+ console.log("[xapk-inspect] TEXTURE-RESULT "+JSON.stringify({pvrSamples,encryptedJsonCount:encrypted.length,plainJsonFiles:dataFiles,keyFiles,nativeSymbols:native}));
+ console.log("[xapk-inspect] Inventory written; APKs="+apks.length+", OBBs="+obbs.length);
 }
-main().catch(error=>{console.error("[xapk-inspect] "+(error&&error.message?error.message:String(error)));process.exit(1);}).finally(()=>{try{fs.rmSync(workDir,{recursive:true,force:true});}catch{}});
+main().catch(e=>{console.error("[xapk-inspect] "+(e.message||String(e)));process.exit(1);}).finally(()=>{try{fs.rmSync(work,{recursive:true,force:true});}catch{}});
