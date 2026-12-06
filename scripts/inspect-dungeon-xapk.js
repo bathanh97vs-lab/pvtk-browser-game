@@ -57,11 +57,29 @@ async function main(){
  const encrypted=[];if(base){for(const n of list(base).filter(x=>/^assets\/data\/.*\.json$/i.test(x))){const b=read(base,n);if(b.subarray(0,5).toString("ascii")==="XXTEA")encrypted.push({path:n,bytes:b.length});}}
  const texturePreview=decodeAtlas(base,outDir);
  const spriteExtraction=await extractSprites(base,outDir);
+ const additionalHeroExtractions=[];
+ for(const hero of ["assassin","emolieshou","longnv","mushi","musketeer","shengqis","zhanbushi"]){
+  const colorPath="assets/anim/hero/"+hero+"/"+hero+"0.pvr.ccz";
+  const alphaPath="assets/anim/hero/"+hero+"/"+hero+"0@alpha.pvr.ccz";
+  if(!list(base).includes(colorPath)||!list(base).includes(alphaPath))continue;
+  try{
+   const color=parsePKM(read(base,colorPath)),alpha=parsePKM(read(base,alphaPath));
+   if(color.version!=="10"||alpha.version!=="10"||color.format!==0||alpha.format!==0||color.width!==alpha.width||color.height!==alpha.height)throw new Error("Unsupported PKM/ETC1 pair");
+   const rgb=decodeETC1RGB(color.payload,color.width,color.height),aRgb=decodeETC1RGB(alpha.payload,alpha.width,alpha.height),count=color.width*color.height,rgba=Buffer.alloc(count*4);
+   if(rgb.length!==count*3||aRgb.length!==count*3)throw new Error("Unexpected ETC1 buffer length");
+   for(let i=0,j=0;i<count;i++,j+=3){const d=i*4;rgba[d]=rgb[j];rgba[d+1]=rgb[j+1];rgba[d+2]=rgb[j+2];rgba[d+3]=aRgb[j];}
+   const png=makePNG(rgba,color.width,color.height,false),previewDir=path.join(outDir,"previews");fs.mkdirSync(previewDir,{recursive:true});fs.writeFileSync(path.join(previewDir,hero+"0.png"),png);
+   const extracted=await extractSprites(base,outDir,hero);
+   additionalHeroExtractions.push({hero,...extracted});
+  }catch(error){additionalHeroExtractions.push({hero,error:error.message||String(error)});}
+ }
+
  let manifest=null;for(const n of manifests){const f=path.join(parts,n);if(fs.existsSync(f)){try{manifest=JSON.parse(fs.readFileSync(f,"utf8"));}catch{}break;}}
  const native=[];if(arm){const lib=read(arm,"lib/arm64-v8a/libcocos2dcpp.so"),str=lib.toString("latin1").match(/[\x20-\x7e]{4,}/g)||[];native.push(...str.filter(s=>/(xxtea|decryptData|decryptDynamicKey|encryptKeyAndContent|setPvrEncryptionKey)/i.test(s)).slice(0,50));}
- const report={heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
+ const report={additionalHeroExtractions,heroAtlasInventory,inspectedAt:new Date().toISOString(),source:"Dropbox /dungeon/Dungeon+Survival_2.3.1.1_APKPure.xapk",xapkBytes:buf.length,archiveIntegrity:"ok",outerFiles:outer,manifest,apkReports,encryptedJsonFiles:encrypted,texturePreview,spriteExtraction, nativeSymbols:native,obbFiles:obbs};
  fs.mkdirSync(outDir,{recursive:true});fs.writeFileSync(path.join(outDir,"source-inventory.json"),JSON.stringify(report,null,2));
  console.log("[xapk-inspect] HERO-ATLAS-INVENTORY "+JSON.stringify(heroAtlasInventory));
+ console.log("[xapk-inspect] ADDITIONAL-HERO-SPRITES "+JSON.stringify(additionalHeroExtractions));
  console.log("[xapk-inspect] SPRITES-EXTRACTED "+JSON.stringify({texturePreview,spriteExtraction,encryptedJsonCount:encrypted.length,apkCount:apks.length,obbCount:obbs.length}));
  console.log("[xapk-inspect] Inventory written.");
 }
