@@ -19,7 +19,7 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.get("*", (_req, res) => res.sendFile(path.join(publicDir, "index.html")));
+app.use((_req, res) => res.sendFile(path.join(publicDir, "index.html")));
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Dungeon Survival prototype listening on port ${PORT}`);
